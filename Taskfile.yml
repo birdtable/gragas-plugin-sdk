@@ -39,7 +39,7 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, no-replace, go-tests, secrets, secrets-staged, secrets-plants, contract, contract-plants, go-env, env-plants]
+    deps: [pins, no-python, no-replace, go-tests, secrets, secrets-staged, secrets-plants, contract, contract-plants, go-env, env-plants, workflows]
 
   landing:
     desc: The lander's check on the merged tree (the push tier, run in an allowlisted environment)
@@ -163,6 +163,21 @@ tasks:
             echo "contract-plants: ${p%%:*} is red as planted: $out"
           done
         silent: true
+
+  # As gragas's workflows member: actionlint with its shellcheck and pyflakes passes off, then zizmor
+  # offline. Each program is fetched first into .tools/bin by the pinned gragas-dev, from tools.yaml's
+  # rows, by the sha256 of the archive and of the program; one already there at its sum is left.
+  workflows:
+    desc: The pinned actionlint, then the pinned zizmor with no network (-o), over .github/workflows; each is fetched into .tools/bin from tools.yaml by its sha256 first
+    cmds:
+      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch actionlint -C . --platform {{OS}}/{{ARCH}}'
+        timeout: 10m
+      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch zizmor -C . --platform {{OS}}/{{ARCH}}'
+        timeout: 10m
+      - cmd: ".tools/bin/actionlint{{exeExt}} -shellcheck= -pyflakes="
+        timeout: 2m
+      - cmd: ".tools/bin/zizmor{{exeExt}} -o .github/workflows"
+        timeout: 2m
 
   # secrets-staged is in the pre-commit tier and in the push tier too: the lander's tree is a squash
   # staged on a detached HEAD at the base, where origin/main..HEAD holds no commit, so secrets reads nothing there
