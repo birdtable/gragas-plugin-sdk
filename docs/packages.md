@@ -11,7 +11,8 @@ a mark missing) as a `bug` that says where.
 
 | Package | Holds |
 |---|---|
-| `plugin` | `Serve`, `ServeIO`, the interface `Plugin`, `Unsupported`, and the errors `Unsupportedf`, `Unreadablef`, `Refusedf`, `Bugf` |
+| `plugin` | `Serve`, `ServeIO`, the interface `Plugin`, `Unsupported`, and the errors `Unsupportedf`, `Unreadablef`, `Refusedf`, `Bugf`, and `RefuseUnsafePath` and `RefuseUnsafePaths`, which refuse a config path that would land outside the scratch folder |
+| `declarative` | the declarative adapter's reader and writer, the tool version range (`ParseRange`, `InRange`), and `Guard`, which answers unsupported for a tool version outside a plugin's range in each of the five operations |
 | `wire` | the types of the wire schema |
 | `contract` | the contract number, the two schemas as copied, and `PIN`, the one line naming the gragas commit they were copied at |
 | `sarif` | SARIF output to findings |
