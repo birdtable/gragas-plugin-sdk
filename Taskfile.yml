@@ -1,6 +1,6 @@
-# The gate's tiers, run by go-task (pinned in gate/pins.env). No CI runs on a push or a
-# pull request: the pre-commit and pre-push hooks run these on the machine that pushes,
-# and the lander runs `task landing`. Every member names itself when it is red.
+# The gate's tiers, run by go-task (pinned in gate/pins.env). The pre-commit and pre-push
+# hooks run these on the machine that pushes, and the lander runs `task landing`; the
+# workflows under .github/workflows run the tests on GitHub. Every member names itself when it is red.
 # What waits on other tickets is in README.md (The gate); nothing here is a placeholder.
 version: "3"
 
@@ -39,7 +39,7 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, no-ci, no-replace, go-tests, secrets, secrets-staged, secrets-plants, contract, contract-plants, go-env, env-plants]
+    deps: [pins, no-python, no-replace, go-tests, secrets, secrets-staged, secrets-plants, contract, contract-plants, go-env, env-plants]
 
   landing:
     desc: The lander's check on the merged tree (the push tier, run in an allowlisted environment)
@@ -110,14 +110,6 @@ tasks:
           [ -z "$found" ] || { echo "no-python: tracked Python files: $found" >&2; exit 1; }
         silent: true
 
-  no-ci:
-    desc: No CI on a push or a pull request
-    cmds:
-      - cmd: |
-          found="$(git ls-files -- '.github/workflows' '.circleci' '.gitlab-ci.yml' 'Jenkinsfile' '.travis.yml' 'azure-pipelines.yml')"
-          [ -z "$found" ] || { echo "no-ci: this repository has no CI: $found" >&2; exit 1; }
-        silent: true
-
   no-replace:
     desc: No replace directive in any go.mod or in any go.work, at any depth
     cmds:
@@ -162,7 +154,7 @@ tasks:
     desc: A contract document off by one number, and one with a feature the SDK lacks, are each red in the contract check, with the two values
     cmds:
       - cmd: |
-          for p in "gragas-off-by-one:the SDK is written for 1, the pinned gragas speaks 2" "gragas-extra-feature:the SDK has [], the pinned gragas has [streams]"; do
+          for p in "gragas-off-by-one:the SDK is written for 1, the pinned gragas speaks 2" "gragas-extra-feature:the SDK has [cache-vars], the pinned gragas has [cache-vars, streams]"; do
             f="gate/testdata/contract/${p%%:*}.json"; want="${p#*:}"
             if out="$(env -u GOFLAGS {{.GO}} run ./contract/cmd/agree < "$f" 2>&1)"; then
               echo "contract-plants: $f passed, and it must be red" >&2; exit 1
