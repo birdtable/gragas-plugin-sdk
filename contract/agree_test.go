@@ -1,6 +1,8 @@
 package contract_test
 
 import (
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,12 +11,13 @@ import (
 
 func TestAgree(t *testing.T) {
 	for _, c := range []struct{ name, doc, want string }{
-		{"the same", `{"contract":1,"features":[]}`, ""},
-		{"the number off by one", `{"contract":2,"features":[]}`, "the SDK is written for 1, the pinned gragas speaks 2"},
-		{"a feature the SDK lacks", `{"contract":1,"features":["streams"]}`, "the SDK has [], the pinned gragas has [streams]"},
+		{"the same", `{"contract":1,"features":["cache-vars"]}`, ""},
+		{"the number off by one", `{"contract":2,"features":["cache-vars"]}`, "the SDK is written for 1, the pinned gragas speaks 2"},
+		{"a feature the SDK lacks", `{"contract":1,"features":["cache-vars","streams"]}`, "the SDK has [cache-vars], the pinned gragas has [cache-vars, streams]"},
+		{"a feature the gragas lacks", `{"contract":1,"features":[]}`, "the SDK has [cache-vars], the pinned gragas has []"},
 		{"no features key", `{"contract":1}`, "lacks"},
 		{"not a document", `x`, "not one this check reads"},
-		{"an unknown key", `{"contract":1,"features":[],"more":1}`, "not one this check reads"},
+		{"an unknown key", `{"contract":1,"features":["cache-vars"],"more":1}`, "not one this check reads"},
 	} {
 		err := contract.Agree([]byte(c.doc))
 		switch {
@@ -23,5 +26,47 @@ func TestAgree(t *testing.T) {
 		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
 			t.Errorf("%s: err = %v, want it to hold %q", c.name, err, c.want)
 		}
+	}
+}
+
+// TestTheFeaturesAreSortedAndEachOnce: Agree compares the lists in order, so Features must be the sorted set
+// gragas prints.
+func TestTheFeaturesAreSortedAndEachOnce(t *testing.T) {
+	t.Parallel()
+	f := contract.Features()
+	if !slices.IsSorted(f) || len(slices.Compact(slices.Clone(f))) != len(f) {
+		t.Errorf("Features() = %v, want sorted and each once", f)
+	}
+}
+
+// TestCacheVarsIsAGrantFieldOfTheManifestCopy: the feature cache-vars is a grant's cache_vars, so the manifest
+// schema this SDK holds defines cacheVars and every grant shape refers to it.
+func TestCacheVarsIsAGrantFieldOfTheManifestCopy(t *testing.T) {
+	t.Parallel()
+	if !slices.Contains(contract.Features(), "cache-vars") {
+		t.Fatalf("Features() = %v, want cache-vars", contract.Features())
+	}
+	var doc struct {
+		Defs map[string]struct {
+			Type     string `json:"type"`
+			MinItems int    `json:"minItems"`
+			MaxItems int    `json:"maxItems"`
+			Items    struct {
+				Pattern string `json:"pattern"`
+			} `json:"items"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(contract.Manifest(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	cv, ok := doc.Defs["cacheVars"]
+	if !ok {
+		t.Fatal("the manifest copy has no $defs cacheVars")
+	}
+	if cv.Type != "array" || cv.MinItems != 1 || cv.MaxItems != 8 || !strings.Contains(cv.Items.Pattern, "CACHE") {
+		t.Errorf("cacheVars = %+v, want an array of 1 to 8 names that hold CACHE", cv)
+	}
+	if n := strings.Count(string(contract.Manifest()), `"$ref": "#/$defs/cacheVars"`); n == 0 {
+		t.Error("no grant of the manifest copy refers to cacheVars")
 	}
 }

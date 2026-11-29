@@ -8,8 +8,9 @@ import (
 	"strings"
 )
 
-// Features is the features of the contract this SDK is written for, sorted. Contract 1 has none.
-func Features() []string { return []string{} }
+// Features is the features of the contract this SDK is written for, sorted. Contract 1 has one:
+// cache-vars, a grant's cache_vars in the manifest (manifest.schema.json, $defs cacheVars).
+func Features() []string { return []string{"cache-vars"} }
 
 // Agree holds this SDK's contract number and features to what a gragas prints for
 // `gragas plugin contract --json`: one document with the number and the sorted list of features.
