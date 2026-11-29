@@ -39,7 +39,7 @@ GOOS=wasip1 GOARCH=wasm go build -o plugin.wasm ./sample/cmd/tidy
 
 ## Develop
 
-`task pre-push` runs the checks (vet, vet as `linux/386`, tests, the secret scan, the contract check). Every tool the checks use is pinned in `gate/pins.env` and runs with `go run`, so nothing is installed. `task hooks` runs them on commit and push.
+`task pre-push` runs the checks (vet, vet as `linux/386`, tests, the secret scan, the contract check). Every tool the checks use is pinned in `gate/pins.conf` and runs with `go run`, so nothing is installed. `task hooks` runs them on commit and push.
 
 ## Contributing and security
 
