@@ -389,10 +389,13 @@ type PresetEntry struct {
 	Key      string   `json:"key"`
 	Target   Target   `json:"target"`
 	Severity Severity `json:"severity,omitempty"`
-	Value    Value    `json:"value,omitempty"`
-	Options  Value    `json:"options,omitempty"`
-	Trial    bool     `json:"trial"`
-	Rules    []string `json:"rules"`
+	// Off is the entry switched off: it has no severity. The engine sends it only to a plugin whose manifest
+	// needs the feature off-entries.
+	Off     bool     `json:"off,omitempty"`
+	Value   Value    `json:"value,omitempty"`
+	Options Value    `json:"options,omitempty"`
+	Trial   bool     `json:"trial"`
+	Rules   []string `json:"rules"`
 }
 
 // PresetRequest asks for the tool's file, written from entries. Mark, when the manifest says mark: true, must

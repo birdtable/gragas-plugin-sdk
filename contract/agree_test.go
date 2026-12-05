@@ -11,13 +11,13 @@ import (
 
 func TestAgree(t *testing.T) {
 	for _, c := range []struct{ name, doc, want string }{
-		{"the same", `{"contract":1,"features":["cache-vars"]}`, ""},
-		{"the number off by one", `{"contract":2,"features":["cache-vars"]}`, "the SDK is written for 1, the pinned gragas speaks 2"},
-		{"a feature the SDK lacks", `{"contract":1,"features":["cache-vars","streams"]}`, "the SDK has [cache-vars], the pinned gragas has [cache-vars, streams]"},
-		{"a feature the gragas lacks", `{"contract":1,"features":[]}`, "the SDK has [cache-vars], the pinned gragas has []"},
+		{"the same", `{"contract":1,"features":["cache-vars","off-entries"]}`, ""},
+		{"the number off by one", `{"contract":2,"features":["cache-vars","off-entries"]}`, "the SDK is written for 1, the pinned gragas speaks 2"},
+		{"a feature the SDK lacks", `{"contract":1,"features":["cache-vars","off-entries","streams"]}`, "the SDK has [cache-vars, off-entries], the pinned gragas has [cache-vars, off-entries, streams]"},
+		{"a feature the gragas lacks", `{"contract":1,"features":[]}`, "the SDK has [cache-vars, off-entries], the pinned gragas has []"},
 		{"no features key", `{"contract":1}`, "lacks"},
 		{"not a document", `x`, "not one this check reads"},
-		{"an unknown key", `{"contract":1,"features":["cache-vars"],"more":1}`, "not one this check reads"},
+		{"an unknown key", `{"contract":1,"features":["cache-vars","off-entries"],"more":1}`, "not one this check reads"},
 	} {
 		err := contract.Agree([]byte(c.doc))
 		switch {

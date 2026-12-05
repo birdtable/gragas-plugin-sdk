@@ -109,6 +109,16 @@ func (p *Plugin) candidates(entries []wire.PresetEntry) ([]candidate, []string, 
 			notes = append(notes, fmt.Sprintf("%s: %s %s %s is not shipped: the tool does not cover that target", rule, p.ad.Tool, target, e.Key))
 			continue
 		}
+		severity := model.Severity(e.Severity)
+		if e.Off {
+			if e.Severity != "" {
+				return nil, nil, plugin.Refusedf(at+"/severity", "the entry %s is off and also has the severity %s: an off entry has none", e.Key, e.Severity)
+			}
+			if len(p.ad.Severities.Off) == 0 || p.ad.Severities.Form == model.SeverityTable {
+				return nil, nil, plugin.Refusedf(at+"/off", "the entry %s is off, and %s has no word of its own to write an off entry with", e.Key, p.ad.Tool)
+			}
+			severity = offSeverity
+		}
 		value, err := decode(e.Value)
 		if err != nil {
 			return nil, nil, plugin.Refusedf(at+"/value", "the value does not read: %v", err)
@@ -127,7 +137,7 @@ func (p *Plugin) candidates(entries []wire.PresetEntry) ([]candidate, []string, 
 				return nil, nil, plugin.Refusedf(at+"/options", "the options of %s are not an object, which this plugin writes", e.Key)
 			}
 		}
-		b := model.Binding{Tool: p.ad.Tool, Target: target, Key: e.Key, Value: value, Options: options, Severity: model.Severity(e.Severity)}
+		b := model.Binding{Tool: p.ad.Tool, Target: target, Key: e.Key, Value: value, Options: options, Severity: severity}
 		cs = append(cs, candidate{rule: rule, trial: e.Trial, b: b})
 	}
 	return cs, notes, nil

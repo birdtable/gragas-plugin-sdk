@@ -70,6 +70,10 @@ const (
 
 var safeFile = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
+// offSeverity marks a binding that is switched off. It is no severity of the engine's: severityWord writes the tool's
+// own off word for it, the first of the adapter's off_words.
+const offSeverity model.Severity = "off"
+
 // candidate is a binding on its way to a preset.
 type candidate struct {
 	rule  model.RuleID
@@ -415,6 +419,10 @@ func (d *toolDoc) tableList(it model.SeverityItem) []any {
 // severityWord is the tool's word for the binding's entry, and a note where the
 // word is not what the rulebook states.
 func severityWord(s model.SeverityScale, c candidate) (word, note string) {
+	if c.b.Severity == offSeverity {
+		// An off entry is never a trial's warning: off is what it is, and candidates has refused a tool with no off word.
+		return s.Off[0], ""
+	}
 	if c.trial && s.Warning != "" {
 		return s.Warning, ""
 	}

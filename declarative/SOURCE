@@ -71,3 +71,6 @@ entries_test.go, entries_internal_test.go, rounds_test.go and read_32bit_test.go
 All five operations are provided.
 entries.go no longer replaces the mark in the output; it sets Generated.Mark.
 The declarative package has no go.mod of its own: it is one module with the rest of the SDK, and its two requirements (go.yaml.in/yaml/v3 v3.0.6, golang.org/x/mod v0.42.0) are in the root go.mod.
+ 12. An off entry (the contract's feature off-entries): generate.go gains offSeverity and severityWord returns the first of the adapter's off_words for a binding at it, before the trial's warning;
+       entries.go's candidates reads wire.PresetEntry.Off into that severity, and refuses an entry that is off and has a severity (at /entries/N/severity), and an off entry of a tool with no off_words or
+       a severity table (at /entries/N/off), naming the key. gragas's own link has no such entry. off_test.go is new.
