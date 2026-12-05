@@ -24,12 +24,25 @@ func offPlugin(t *testing.T) *declarative.Plugin {
 	return p
 }
 
+// offLine is the whole entry of key in the preset's text: the line that names it, and the lines after it up to the one
+// that closes its array. The ESLint adapter writes an entry as an array (the severity first, then the options), which
+// spans lines.
 func offLine(t *testing.T, text, key string) string {
 	t.Helper()
-	for _, l := range strings.Split(text, "\n") {
-		if strings.Contains(l, key) {
-			return l
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		if !strings.Contains(l, `"`+key+`"`) {
+			continue
 		}
+		end := i
+		if strings.HasSuffix(strings.TrimSpace(l), "[") {
+			for end = i + 1; end < len(lines) && !strings.HasPrefix(strings.TrimSpace(lines[end]), "]"); end++ {
+			}
+		}
+		if end >= len(lines) {
+			end = len(lines) - 1
+		}
+		return strings.Join(lines[i:end+1], "\n")
 	}
 	t.Fatalf("no line of the preset names %s:\n%s", key, text)
 	return ""
