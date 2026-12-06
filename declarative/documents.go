@@ -95,8 +95,19 @@ func (p *Plugin) planDocuments(c model.ConfigRead, req wire.PlanRequest) (wire.P
 	if req.Round > 1 {
 		return wire.PlanResponse{}, plugin.Unsupportedf("a plan has rounds 0 and 1, and round %d was asked", req.Round)
 	}
-	name, _, _, found := projectConfig(c, req.Config, req.Have)
-	if found || req.Round == 1 {
+	name, data, at, found := projectConfig(c, req.Config, req.Have)
+	if found {
+		// A file that does not read is refused where it was given (round 0, the config in the request) and unreadable where it was asked
+		// for (round 1), as a files read treats its config; a plan that is final over a file no entry can be read from would only move the fault.
+		if _, err := readDocumentEntries(c, name, data); err != nil {
+			if req.Round == 0 {
+				return wire.PlanResponse{}, plugin.Refusedf(at, "%v", err)
+			}
+			return wire.PlanResponse{}, plugin.Unreadablef(at, "%v", err)
+		}
+		return wire.PlanResponse{Steps: []wire.Step{}, Final: true}, nil
+	}
+	if req.Round == 1 {
 		return wire.PlanResponse{Steps: []wire.Step{}, Final: true}, nil
 	}
 	if bad := strings.IndexAny(name, globChars); bad >= 0 {
