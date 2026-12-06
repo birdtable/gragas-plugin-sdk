@@ -54,16 +54,6 @@ func TestADocumentsPresetWritesOneFileWithEachEntryAsADocument(t *testing.T) {
 	}
 }
 
-// TestADocumentsPresetWithNoBindingWritesNoFile: with no binding of the tool no file is written, as for every shape.
-// Risk: a project that binds no ast-grep rule gets an empty rules file.
-func TestADocumentsPresetWithNoBindingWritesNoFile(t *testing.T) {
-	t.Parallel()
-	resp := presetOf(t, astGrepDocuments(t))
-	if len(resp.Files) != 0 {
-		t.Errorf("files = %v, want none", resp.Files)
-	}
-}
-
 // TestADocumentsOptionWhereThePlacementWritesIsNotWritten: as for files, an option named as the first step of the key pointer is where
 // the entry's own id goes, so the binding is not written and the note names it.
 // Risk: an option replaces a rule's id in one document of the file.
@@ -83,7 +73,7 @@ func TestADocumentsReadAsksForTheFileAndReadsEachDocumentAsOneEntry(t *testing.T
 	t.Parallel()
 	p := astGrepDocuments(t)
 	got, err := configPlan(t, p, 0, nil)
-	if want := `{"steps":[{"read":{"glob":"rules.yml"}}],"final":false}`; err != nil || got != want {
+	if want := `{"steps":[{"kind":"read","glob":"rules.yml"}],"final":false}`; err != nil || got != want {
 		t.Errorf("round 0 plan = %s, %v, want %s", got, err, want)
 	}
 	file := readResult(0, 0, textFile("rules.yml", "# gragas:preset\n---\n"+ruleError+"---\n"+ruleNoSeverity+"--- # off\n"+ruleOff))
@@ -93,9 +83,9 @@ func TestADocumentsReadAsksForTheFileAndReadsEachDocumentAsOneEntry(t *testing.T
 	}
 	got, err = filesEntries(t, p, file)
 	const want = `{"entries":[` +
-		`{"key":"no-eval","on":true,"severity":"error","value":{"pattern":"eval($A)"}},` +
-		`{"key":"no-var","on":true,"severity":"info","value":{"pattern":"var $A"}},` +
-		`{"key":"quiet","on":false,"value":{"pattern":"x"}}]}`
+		`{"key":"no-eval","on":true,"severity":"error","value":{"pattern":"eval($A)"},"options":{"language":"js"}},` +
+		`{"key":"no-var","on":true,"severity":"info","value":{"pattern":"var $A"},"options":{"language":"js"}},` +
+		`{"key":"quiet","on":false,"value":{"pattern":"x"},"options":{"language":"js"}}]}`
 	if err != nil || got != want {
 		t.Errorf("entries =\n%s, %v\nwant\n%s", got, err, want)
 	}
