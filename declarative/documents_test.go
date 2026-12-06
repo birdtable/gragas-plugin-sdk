@@ -138,3 +138,25 @@ func TestADocumentsAreRefusedWhereTheFileCannotHoldThem(t *testing.T) {
 		}
 	}
 }
+
+// TestADocumentsPlanRefusesAFileNoEntryCanBeReadFrom: a file that is no file of mapping documents, given in the request (round 0), is refused at its
+// place in it; read in round 1, it is unreadable at its place in have. A good file is as before.
+// Risk: a plan is final over a file the entries then refuse, so the fault is found a call late and with no path to the input that gave it.
+func TestADocumentsPlanRefusesAFileNoEntryCanBeReadFrom(t *testing.T) {
+	t.Parallel()
+	p := astGrepDocuments(t)
+	bad := "# gragas:preset\n---\n- not\n- a rule\n"
+	_, err := configPlan(t, p, 0, []wire.Config{{Path: "rules.yml", Data: &wire.Bytes{Data: []byte(bad)}}})
+	if we, ok := err.(*wire.Error); !ok || we.Code != wire.CodeRefused || we.Path != "/config/0/data" {
+		t.Errorf("round 0 over a bad config = %v, want refused at /config/0/data", err)
+	}
+	_, err = configPlan(t, p, 1, nil, readResult(0, 0, textFile("rules.yml", bad)))
+	if we, ok := err.(*wire.Error); !ok || we.Code != wire.CodeUnreadable || we.Path != "/have/0/files/0/data" {
+		t.Errorf("round 1 over a bad file = %v, want unreadable at /have/0/files/0/data", err)
+	}
+	good := "# gragas:preset\n---\n" + ruleError
+	got, err := configPlan(t, p, 0, []wire.Config{{Path: "rules.yml", Data: &wire.Bytes{Data: []byte(good)}}})
+	if want := `{"steps":[],"final":true}`; err != nil || got != want {
+		t.Errorf("round 0 over a good config = %s, %v, want %s", got, err, want)
+	}
+}
