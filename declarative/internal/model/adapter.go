@@ -155,6 +155,11 @@ type FileRead struct {
 	// Ext is the file name endings, each with its dot, of the files in those
 	// folders that are entries. Decides: which files of a folder are read.
 	Ext []string `json:"ext"`
+	// Documents is whether Config is itself the file of entries: every YAML
+	// document of it is one entry, and there are no Dirs and no Ext. Decides:
+	// whether the entries are read from one multi-document file or from files
+	// in folders.
+	Documents bool `json:"documents,omitempty"`
 }
 
 // ConfigFormat is the form a tool prints its config in.
@@ -596,10 +601,13 @@ const (
 	ShapeObject Shape = "object"
 	// ShapeFiles is one file per entry in a folder.
 	ShapeFiles Shape = "files"
+	// ShapeDocuments is one file of YAML documents, one document per entry,
+	// each opened by a --- line, in the order of the entries' keys.
+	ShapeDocuments Shape = "documents"
 )
 
 // Shapes is the closed set.
-func Shapes() []Shape { return []Shape{ShapeList, ShapeObject, ShapeFiles} }
+func Shapes() []Shape { return []Shape{ShapeList, ShapeObject, ShapeFiles, ShapeDocuments} }
 
 // Placement is where each part of an entry is written, each a JSON pointer
 // (RFC 6901), as EntryMap reads them.

@@ -74,3 +74,10 @@ The declarative package has no go.mod of its own: it is one module with the rest
  12. An off entry (the contract's feature off-entries): generate.go gains offSeverity and severityWord returns the first of the adapter's off_words for a binding at it, before the trial's warning;
        entries.go's candidates reads wire.PresetEntry.Off into that severity, and refuses an entry that is off and has a severity (at /entries/N/severity), and an off entry of a tool with no off_words or
        a severity table (at /entries/N/off), naming the key. gragas's own link has no such entry. off_test.go is new.
+ 13. The documents shape, one file of YAML documents with one document per entry (ast-grep's `scan --rule`). The SDK only; gragas's link has no such shape, and no gragas contract file names one:
+       internal/model/adapter.go: Shapes() gains ShapeDocuments ("documents"); FileRead gains Documents (documents), which makes its Config the file of entries, with no Dirs and no Ext.
+       preset.go: placement reads shape documents (refuses each, dir and severity_table; options_top is allowed); documentsMeetTheRest refuses a documents preset that is not YAML or that has lines or settings.
+       decode.go: fileRead reads documents (refuses dirs and ext beside it, a config that is not .yml or .yaml) and configs refuses a documents read whose format is not YAML; override.go sameFiles compares Documents.
+       generate.go: toolDoc gains docs; add keeps each entry's document by its key (topClash applies); generateTool writes the one file through renderDocuments, the mark line and then each document, opened by ---, in key order.
+       documents.go is new: splitDocuments (a --- line opens a document; text after the ---, and a ... line, are refused), readDocumentEntries, planDocuments (round 0 reads the file, round 1 is final) and entriesFromDocuments;
+       rounds.go's planFiles and entriesFromFiles hand a Documents read to them. documents_test.go is new.
