@@ -295,6 +295,9 @@ func (r *reader) configs(m *ordered.Map, targets []model.TargetType) []model.Con
 			r.refuse(c.KeyLine("files"), CheckShape, "%s has argv and files, and a config read is one of them: a tool that prints its config is read by its print, never by its files", where)
 		case hasFiles:
 			cr.Files = r.fileRead(c, where)
+			if cr.Files != nil && cr.Files.Documents && cr.Format != "" && cr.Format != model.ConfigYAML && cr.Format != model.ConfigYAML12 {
+				r.refuse(c.KeyLine("format"), CheckShape, "%s.format is %s, and a file of documents is YAML", where, cr.Format)
+			}
 		case !hasArgv:
 			r.refuse(c.Line, CheckShape, "%s has neither argv nor files, and a config read is one of them: argv runs the tool and reads its print, files reads the entry files its project config names", where)
 		default:
@@ -360,8 +363,21 @@ func (r *reader) fileRead(c *ordered.Map, where string) *model.FileRead {
 		return nil
 	}
 	fw := where + ".files"
-	r.keys(f, fw, "config", "dirs", "ext")
-	out := &model.FileRead{Config: r.relative(f, fw, "config", true), Dirs: r.pointer(f, fw, "dirs", true)}
+	r.keys(f, fw, "config", "dirs", "ext", "documents")
+	out := &model.FileRead{Config: r.relative(f, fw, "config", true), Documents: r.boolean(f, fw, "documents", false)}
+	if out.Documents {
+		// The file is the entries: no folder names it and no ending picks among files.
+		for _, k := range []string{"dirs", "ext"} {
+			if _, has := f.Get(k); has {
+				r.refuse(f.KeyLine(k), CheckShape, "%s.%s is set beside documents, and a file of documents is the entries itself: it names no folders and no endings", fw, k)
+			}
+		}
+		if ext := strings.ToLower(path.Ext(out.Config)); out.Config != "" && ext != ".yaml" && ext != ".yml" {
+			r.refuse(f.KeyLine("config"), CheckShape, "%s.config is %q, and a file of documents is YAML: it ends in .yaml or .yml", fw, out.Config)
+		}
+		return out
+	}
+	out.Dirs = r.pointer(f, fw, "dirs", true)
 	if !slices.Contains(dataEndings(), strings.ToLower(path.Ext(out.Config))) && out.Config != "" {
 		r.refuse(f.KeyLine("config"), CheckShape, "%s.config is %q, and a project config read as data is JSON or YAML: a config that is code is read only by the tool's own print", fw, out.Config)
 	}

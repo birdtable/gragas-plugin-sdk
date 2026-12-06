@@ -213,6 +213,7 @@ type toolDoc struct {
 	ad       model.Adapter
 	doc      any
 	files    map[string]any
+	docs     map[string]any
 	seen     map[string]candidate
 	folded   map[string]candidate
 	noted    bool
@@ -226,7 +227,7 @@ func generateTool(out *Generated, ad model.Adapter, cs []candidate) {
 		return cmpAll(canon.Compare(a.b.Key, b.b.Key), canon.Compare(string(a.rule), string(b.rule)),
 			canon.Compare(string(a.b.Target), string(b.b.Target)))
 	})
-	d := &toolDoc{out: out, ad: ad, files: map[string]any{}, seen: map[string]candidate{}, folded: map[string]candidate{}, table: map[string][]string{}, copyOnce: !ad.Extends}
+	d := &toolDoc{out: out, ad: ad, files: map[string]any{}, docs: map[string]any{}, seen: map[string]candidate{}, folded: map[string]candidate{}, table: map[string][]string{}, copyOnce: !ad.Extends}
 	head := ordered.NewMap(0)
 	for _, l := range ad.Preset.Lines {
 		if l.Items != nil {
@@ -245,7 +246,11 @@ func generateTool(out *Generated, ad model.Adapter, cs []candidate) {
 	if m := asMap(d.doc); m.Len() == 0 && p.Placement.Shape == model.ShapeFiles {
 		main = nil
 	}
-	out.Files = append(out.Files, PresetFile{File: model.File{Path: p.Path, Data: render(p, main, d.copyOnce, out.Mark)}, Tool: ad.Tool, CopyOnce: d.copyOnce})
+	if p.Placement.Shape == model.ShapeDocuments {
+		out.Files = append(out.Files, PresetFile{File: model.File{Path: p.Path, Data: renderDocuments(p, d.docs, d.copyOnce, out.Mark)}, Tool: ad.Tool, CopyOnce: d.copyOnce})
+	} else {
+		out.Files = append(out.Files, PresetFile{File: model.File{Path: p.Path, Data: render(p, main, d.copyOnce, out.Mark)}, Tool: ad.Tool, CopyOnce: d.copyOnce})
+	}
 	for _, f := range canon.SortedKeys(d.files) {
 		out.Files = append(out.Files, PresetFile{File: model.File{Path: f, Data: render(p, d.files[f], d.copyOnce, out.Mark)}, Tool: ad.Tool, CopyOnce: d.copyOnce})
 	}
@@ -292,6 +297,12 @@ func (d *toolDoc) add(c candidate) {
 	case d.ad.Preset.Format == model.PresetJS && (c.b.Key == protoKey || hasProtoKey(toOrdered(c.b.Value)) || hasProtoKey(toOrdered(c.b.Options))):
 		d.out.Notes = append(d.out.Notes, where+" is not written: a JS object literal reads the key "+protoKey+" as the prototype, not as a property")
 		return
+	case pl.Shape == model.ShapeDocuments:
+		if option, place := topClash(pl, c.b); option != "" {
+			d.out.Notes = append(d.out.Notes, fmt.Sprintf("%s is not written: its option %q is where placement.%s writes", where, option, place))
+			return
+		}
+		d.docs[c.b.Key] = entryDoc(pl, c.b, word)
 	case pl.Shape == model.ShapeFiles && !safeFile.MatchString(c.b.Key):
 		d.out.Notes = append(d.out.Notes, where+" is not written: the key is no file name")
 		return
@@ -628,6 +639,17 @@ func render(p model.Preset, doc any, copyOnce bool, asked string) []byte {
 	default:
 		return []byte(head + ordered.JSON(doc, 2) + "\n")
 	}
+}
+
+// renderDocuments is the file of a documents preset: the mark line, then each entry's document, in the order of the
+// entries' keys, each opened by a --- line. No entry is the mark line alone.
+func renderDocuments(p model.Preset, docs map[string]any, copyOnce bool, asked string) []byte {
+	out := render(p, nil, copyOnce, asked)
+	for _, k := range canon.SortedKeys(docs) {
+		out = append(out, "---\n"...)
+		out = append(out, ordered.YAML(docs[k])...)
+	}
+	return out
 }
 
 // asList is v as a list, or none where it is not one.

@@ -60,6 +60,9 @@ func (p *Plugin) planFiles(c model.ConfigRead, req wire.PlanRequest) (wire.PlanR
 	if req.Round > 2 {
 		return wire.PlanResponse{}, plugin.Unsupportedf("a plan has rounds 0 to 2, and round %d was asked", req.Round)
 	}
+	if c.Files.Documents {
+		return p.planDocuments(c, req)
+	}
 	name, data, at, found := projectConfig(c, req.Config, req.Have)
 	if !found {
 		if req.Round == 0 {
@@ -107,6 +110,9 @@ func (p *Plugin) planFiles(c model.ConfigRead, req wire.PlanRequest) (wire.PlanR
 // that is not one mapping, an entry that names no severity where the adapter has no default, a severity that is no level and one key
 // in two files are each unreadable at the file that holds the fault. No project config in the request is no entries.
 func (p *Plugin) entriesFromFiles(c model.ConfigRead, req wire.EntriesRequest) (wire.EntriesResponse, error) {
+	if c.Files.Documents {
+		return p.entriesFromDocuments(c, req)
+	}
 	out := wire.EntriesResponse{Entries: []wire.Entry{}}
 	name, data, at, found := projectConfig(c, req.Config, req.Have)
 	if !found {

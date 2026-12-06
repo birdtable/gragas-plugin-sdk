@@ -116,7 +116,7 @@ func sameFiles(a, b *model.FileRead) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	return a.Config == b.Config && a.Dirs == b.Dirs && slices.Equal(a.Ext, b.Ext)
+	return a.Config == b.Config && a.Dirs == b.Dirs && slices.Equal(a.Ext, b.Ext) && a.Documents == b.Documents
 }
 
 // sameEntries is whether two entry maps read the same: every pointer, the

@@ -51,6 +51,7 @@ func (r *reader) preset(m *ordered.Map) model.Preset {
 	if pl := r.sub(p, where, "placement", true); pl != nil {
 		out.Placement = r.placement(pl)
 		r.optionsAtMeetsTheRest(pl, out)
+		r.documentsMeetTheRest(p, out)
 	}
 	if st := r.sub(p, where, "settings", false); st != nil {
 		out.Settings = r.settings(st)
@@ -65,6 +66,23 @@ func (r *reader) preset(m *ordered.Map) model.Preset {
 		out.Wiring = r.wiring(w)
 	}
 	return out
+}
+
+// documentsMeetTheRest holds a documents preset to what a file of YAML documents can carry: YAML, no fixed lines (a
+// document is an entry, and a line of the file's own would be a document of no entry) and no settings input.
+func (r *reader) documentsMeetTheRest(p *ordered.Map, out model.Preset) {
+	if out.Placement.Shape != model.ShapeDocuments {
+		return
+	}
+	if out.Format != "" && out.Format != model.PresetYAML {
+		r.refuse(p.KeyLine("format"), CheckShape, "preset.format is %s, and documents are YAML documents: only a YAML file holds more than one", out.Format)
+	}
+	if len(out.Lines) > 0 {
+		r.refuse(p.KeyLine("lines"), CheckShape, "preset.lines is set with placement.shape documents, where each document is one entry and the file has no top of its own to hold a line")
+	}
+	if _, has := p.Get("settings"); has {
+		r.refuse(p.KeyLine("settings"), CheckShape, "preset.settings is set with placement.shape documents, where the file is the entries and holds no tool's own settings")
+	}
 }
 
 // settings reads the tool's settings input: the file, below the preset
@@ -180,8 +198,8 @@ func (r *reader) optionsTopPlace(m *ordered.Map, where string, shape model.Shape
 		return
 	}
 	line := m.KeyLine("options_top")
-	if shape != model.ShapeFiles && shape != "" {
-		r.refuse(line, CheckShape, "%s.options_top is set, and the shape is %s, whose entries share one document: only an entry file has a top of its own to hold them", where, shape)
+	if shape != model.ShapeFiles && shape != model.ShapeDocuments && shape != "" {
+		r.refuse(line, CheckShape, "%s.options_top is set, and the shape is %s, whose entries share one document: only an entry file or an entry document has a top of its own to hold them", where, shape)
 	}
 	if pl.Options != "" || pl.OptionsAt != "" {
 		r.refuse(line, CheckShape, "%s holds options_top and options or options_at, and a tool places its options in one of them", where)
@@ -221,6 +239,17 @@ func (r *reader) placement(m *ordered.Map) model.Placement {
 		pl.Dir = r.relative(m, where, "dir", true)
 		if hasEach {
 			r.refuse(m.KeyLine("each"), CheckShape, "%s.each is set, and files take dir", where)
+		}
+	case model.ShapeDocuments:
+		// The preset's own file is the one file, and each entry is a document of it: no place of entries and no folder.
+		if hasEach {
+			r.refuse(m.KeyLine("each"), CheckShape, "%s.each is set, and documents are the file's own: each entry is one document", where)
+		}
+		if hasDir {
+			r.refuse(m.KeyLine("dir"), CheckShape, "%s.dir is set, and documents are one file, the preset's path", where)
+		}
+		if _, has := m.Get("severity_table"); has {
+			r.refuse(m.KeyLine("severity_table"), CheckShape, "%s.severity_table is set, and the documents have no one document to hold a table", where)
 		}
 	}
 	r.optionsAtPlace(m, where, shape, pl, hasEach)
