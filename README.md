@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/mark/gragas-plugin-sdk-banner-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/mark/gragas-plugin-sdk-banner-light.svg">
-    <img src="docs/mark/gragas-plugin-sdk-banner-light.svg" width="485" alt="gragas-plugin-sdk: the gragas feather with a plug in braces, then a coral bird in flight and the name">
+    <img src="docs/mark/gragas-plugin-sdk-banner-light.svg" width="470" alt="The gragas-plugin-sdk mark, a pair of braces around a teal dot, then gragas's feather in teal to indigo and the name.">
   </picture>
 </p>
 
