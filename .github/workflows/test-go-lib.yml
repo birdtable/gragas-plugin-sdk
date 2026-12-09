@@ -1,0 +1,53 @@
+# birdtable/ci's go-lib.yml, beside test.yml until it has been green here once; then it takes test.yml's name. What each
+# shared job does and every setting: birdtable/ci docs/go-lib.md. Everything is pinned by commit: the repository allows
+# no other action reference, and a bump is a pull request here.
+# Pull requests and main run Linux alone. The label ci:os adds macOS to a pull request's run.
+# It holds no secret, and its token reads the repository's contents alone.
+name: test-go-lib
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per ref. A newer push to a pull request cancels the older run; a run on main or of a tag finishes.
+concurrency:
+  group: test-go-lib-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    uses: birdtable/ci/.github/workflows/go-lib.yml@abee660db6d86480e63d2519a4b0cd3f7f4935eb # main
+    with:
+      os-pr: '["ubuntu-latest"]'
+      macos: label
+      os-label: '["macos-latest"]'
+      no-test-packages: >-
+        ["github.com/birdtable/gragas-plugin-sdk/contract/cmd/agree",
+        "github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon",
+        "github.com/birdtable/gragas-plugin-sdk/declarative/internal/model",
+        "github.com/birdtable/gragas-plugin-sdk/declarative/internal/ordered",
+        "github.com/birdtable/gragas-plugin-sdk/declarative/internal/port",
+        "github.com/birdtable/gragas-plugin-sdk/declarative/internal/rendered",
+        "github.com/birdtable/gragas-plugin-sdk/sample",
+        "github.com/birdtable/gragas-plugin-sdk/sample/cmd/tidy"]
+
+  # The one check of this workflow that is to be required: red unless the shared call is green. A green run of the
+  # whole tree uploads proved-tree-<tree>.
+  verdict:
+    name: verdict-go-lib
+    if: ${{ always() }}
+    needs: [ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: birdtable/ci/actions/verdict@abee660db6d86480e63d2519a4b0cd3f7f4935eb # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          proof: true
