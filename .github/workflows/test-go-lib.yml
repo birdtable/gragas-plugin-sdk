@@ -28,6 +28,8 @@ jobs:
       os-pr: '["ubuntu-latest"]'
       macos: label
       os-label: '["macos-latest"]'
+      # This module runs no golangci-lint today and has no config for it; gofmt and go vet still run.
+      lint-modules: '[]'
       no-test-packages: >-
         ["github.com/birdtable/gragas-plugin-sdk/contract/cmd/agree",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon",
