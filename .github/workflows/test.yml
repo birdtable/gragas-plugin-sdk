@@ -1,7 +1,8 @@
 # The tests, a caller of birdtable/ci's go-lib.yml. What each
 # shared job does and every setting: birdtable/ci docs/go-lib.md. Everything is pinned by commit: the repository allows
 # no other action reference, and a bump is a pull request here.
-# Pull requests and main run Linux alone. The label ci:os adds macOS to a pull request's run.
+# A pull request runs Linux alone, and the label ci:os adds macOS to its run. A push to main, a tag or a dispatch
+# also runs Windows and macOS, as go-lib's os legs, under -race.
 # It holds no secret, and its token reads the repository's contents alone.
 name: test
 
@@ -25,9 +26,13 @@ jobs:
   ci:
     uses: birdtable/ci/.github/workflows/go-lib.yml@abee660db6d86480e63d2519a4b0cd3f7f4935eb # main
     with:
-      os-pr: '["ubuntu-latest"]'
-      macos: label
+      os-pr: ${{ github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]' }}
+      macos: ${{ github.event_name == 'pull_request' && 'label' || 'always' }}
       os-label: '["macos-latest"]'
+      # Tests that compare the tree with its last tag refuse a shallow clone.
+      fetch-depth: 0
+      race: ${{ github.event_name == 'pull_request' && 'linux' || 'all' }}
+      checks-os: ${{ github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]' }}
       # This module runs no golangci-lint today and has no config for it; gofmt and go vet still run.
       lint-modules: '[]'
       no-test-packages: >-
@@ -40,58 +45,15 @@ jobs:
         "github.com/birdtable/gragas-plugin-sdk/sample",
         "github.com/birdtable/gragas-plugin-sdk/sample/cmd/tidy"]
 
-  # Interim, until this repository has a nightly caller: the tests on Windows and macOS on main and on tags, as they ran
-  # before the move. The pull request that adds the nightly caller removes this job.
-  os-main:
-    if: ${{ github.event_name == 'push' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    steps:
-      # The whole history and its tags: tests that compare the tree with its last tag refuse a shallow clone.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: go vet
-        run: go vet ./...
-      - name: go test
-        id: test
-        run: |
-          race=-race
-          if [ "$(go env CGO_ENABLED)" != 1 ]; then
-            race=
-          fi
-          status=0
-          go test -json $race -shuffle=on -count=1 ./... > "$RUNNER_TEMP/go-test.json" || status=$?
-          echo "status=$status" >> "$GITHUB_OUTPUT"
-      # Red on any failed or skipped test, a non-zero exit or no test at all.
-      - uses: birdtable/ci/actions/test-counts@abee660db6d86480e63d2519a4b0cd3f7f4935eb # main
-        with:
-          json: ${{ runner.temp }}/go-test.json
-          exit-status: ${{ steps.test.outputs.status }}
-          every-package: false
-
-  # The one check of this workflow that is to be required: red unless the shared call is green, and on a push os-main
-  # too. A green run of the whole tree uploads proved-tree-<tree>.
+  # The one check of this workflow that is to be required: red unless the shared call is green.
+  # A green run of the whole tree uploads proved-tree-<tree>.
   verdict:
     if: ${{ always() }}
-    needs: [ci, os-main]
+    needs: [ci]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: birdtable/ci/actions/verdict@abee660db6d86480e63d2519a4b0cd3f7f4935eb # main
         with:
           needs: ${{ toJSON(needs) }}
-          may-skip: ${{ github.event_name != 'push' && '["os-main"]' || '[]' }}
           proof: true
