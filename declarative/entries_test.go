@@ -116,7 +116,7 @@ func TestADeclarativePluginServesAPresetThroughServe(t *testing.T) {
 	p := newPlugin(t, "testdata/bridge/plain.yaml")
 	call := func(op, body string) string {
 		var out bytes.Buffer
-		if code := plugin.ServeIO(strings.NewReader(`{"contract":1,"features":[],"op":"`+op+`","body":`+body+`}`), &out, p); code != 0 {
+		if code := plugin.ServeIO(strings.NewReader(`{"contract":2,"features":[],"op":"`+op+`","body":`+body+`}`), &out, p); code != 0 {
 			t.Fatalf("exit %d", code)
 		}
 		return out.String()
@@ -437,7 +437,7 @@ func TestAllFiveOperationsAnswerOnTheWireInTheOrderTheEngineDrivesThem(t *testin
 	p := newPlugin(t, "testdata/clean.yaml")
 	call := func(op, body string) string {
 		var out bytes.Buffer
-		if code := plugin.ServeIO(strings.NewReader(`{"contract":1,"features":[],"op":"`+op+`","body":`+body+`}`), &out, p); code != 0 {
+		if code := plugin.ServeIO(strings.NewReader(`{"contract":2,"features":[],"op":"`+op+`","body":`+body+`}`), &out, p); code != 0 {
 			t.Fatalf("%s: exit %d", op, code)
 		}
 		return strings.TrimSpace(out.String())

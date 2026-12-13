@@ -19,15 +19,15 @@ func TestThePinIsOneFullCommitOnOneLine(t *testing.T) {
 }
 
 // TestTheTwoSchemasReadAndNameThemselves: the copies are JSON, each carries its $id as the engine's contract
-// folder spells it, and the version is contract 1.
+// folder spells it, and the version is contract 2.
 func TestTheTwoSchemasReadAndNameThemselves(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		raw []byte
 		id  string
 	}{
-		"wire":     {contract.Wire(), "contract/plugin/v1/wire.schema.json"},
-		"manifest": {contract.Manifest(), "contract/plugin/v1/manifest.schema.json"},
+		"wire":     {contract.Wire(), "contract/plugin/v2/wire.schema.json"},
+		"manifest": {contract.Manifest(), "contract/plugin/v2/manifest.schema.json"},
 	} {
 		var doc struct {
 			ID string `json:"$id"`
@@ -39,7 +39,7 @@ func TestTheTwoSchemasReadAndNameThemselves(t *testing.T) {
 			t.Errorf("%s does not end in a newline", name)
 		}
 	}
-	if contract.Version != 1 {
-		t.Errorf("Version = %d, want 1", contract.Version)
+	if contract.Version != 2 {
+		t.Errorf("Version = %d, want 2", contract.Version)
 	}
 }

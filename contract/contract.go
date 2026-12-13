@@ -1,7 +1,7 @@
 // Package contract is the plugin contract this SDK is written for: its number and the two schemas it was
 // copied from gragas at one named commit.
 //
-// The SDK cannot import gragas, so it holds a copy of contract/plugin/v1/ of birdtable/gragas, and the commit it
+// The SDK cannot import gragas, so it holds a copy of contract/plugin/v2/ of birdtable/gragas, and the commit it
 // was copied at is the one line of PIN. The push tier compares the number and the features with the pinned
 // gragas (gragas plugin contract --json), so a copy that has fallen behind is refused there.
 package contract
@@ -13,16 +13,16 @@ import (
 
 // Version is the contract number: the one the wire schema's request names, and the one a plugin's manifest
 // declares.
-const Version = 1
+const Version = 2
 
-//go:embed v1/wire.schema.json v1/manifest.schema.json PIN
+//go:embed v2/wire.schema.json v2/manifest.schema.json PIN
 var files embed.FS
 
 // Wire is the wire schema, as copied at Pin.
-func Wire() []byte { return read("v1/wire.schema.json") }
+func Wire() []byte { return read("v2/wire.schema.json") }
 
 // Manifest is the manifest schema, as copied at Pin.
-func Manifest() []byte { return read("v1/manifest.schema.json") }
+func Manifest() []byte { return read("v2/manifest.schema.json") }
 
 // Pin is the gragas commit the two schemas were copied at.
 func Pin() string { return strings.TrimSpace(string(read("PIN"))) }
