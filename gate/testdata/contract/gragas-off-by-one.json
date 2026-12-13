@@ -1,4 +1,4 @@
 {
-  "contract": 2,
-  "features": ["cache-vars", "off-entries"]
+  "contract": 1,
+  "features": ["cache-vars", "off-entries", "tool-baseline"]
 }

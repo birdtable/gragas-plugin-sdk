@@ -14,7 +14,7 @@ package plugin
 
 import "github.com/birdtable/gragas-plugin-sdk/wire"
 
-// Plugin is the five operations of contract 1. An operation a plugin does not provide answers Unsupported;
+// Plugin is the five operations of contract 2. An operation a plugin does not provide answers Unsupported;
 // embed Unsupported and write the ones it does.
 type Plugin interface {
 	// Plan says what to run or read next, for a purpose and a target, given what has been gathered. It may

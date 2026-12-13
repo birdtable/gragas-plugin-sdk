@@ -207,7 +207,7 @@ func TestARequestTheSDKMeetsThatItDoesNotKnowIsUnsupported(t *testing.T) {
 		"an unknown target in entries":  req("entries", `{"target":"quantum",`+gathered+`}`),
 		"an unknown aspect":             req("rank", `{"tool_version":"1.2.3","pairs":[{"key":"k","aspect":"colour","preset":1,"found":2}]}`),
 		"an unknown target in a preset": req("preset", `{"tool_version":"1.2.3","inputs":[],"entries":[{"key":"k","target":"quantum","trial":false,"rules":["r"]}]}`),
-		"another contract":              `{"contract":2,"features":[],"op":"plan","body":{}}`,
+		"another contract":              `{"contract":1,"features":[],"op":"plan","body":{}}`,
 	} {
 		out, _, e := call(t, tidy{}, r)
 		if e == nil || e.Code != wire.CodeUnsupported {
@@ -244,13 +244,13 @@ func TestARequestItCannotReadEndsInABugAndNeverInOK(t *testing.T) {
 		"null":                    `null`,
 		"two documents":           req("plan", `{`+good+`}`) + req("plan", `{`+good+`}`),
 		"no contract":             `{"features":[],"op":"plan","body":{}}`,
-		"no features":             `{"contract":1,"op":"plan","body":{}}`,
-		"no op":                   `{"contract":1,"features":[],"body":{}}`,
-		"no body":                 `{"contract":1,"features":[],"op":"plan"}`,
+		"no features":             `{"contract":2,"op":"plan","body":{}}`,
+		"no op":                   `{"contract":2,"features":[],"body":{}}`,
+		"no body":                 `{"contract":2,"features":[],"op":"plan"}`,
 		"a body that is a list":   req("plan", `[]`),
 		"a null body":             req("plan", `null`),
-		"features not strings":    `{"contract":1,"features":[1],"op":"plan","body":{}}`,
-		"a contract that is text": `{"contract":"1","features":[],"op":"plan","body":{}}`,
+		"features not strings":    `{"contract":2,"features":[1],"op":"plan","body":{}}`,
+		"a contract that is text": `{"contract":"2","features":[],"op":"plan","body":{}}`,
 		"no purpose":              req("plan", `{"target":"source","round":0,`+gathered+`}`),
 		"no tool version":         req("plan", `{"for":"run","target":"source","round":0,"config":[],"have":[]}`),
 		"a null have":             req("plan", `{"for":"run","target":"source","round":0,"tool_version":"1.2.3","config":[],"have":null}`),
@@ -277,7 +277,7 @@ func TestAFieldItDoesNotKnowIsIgnored(t *testing.T) {
 	body := `{"target":"source",` + withStdout("max-len=300\n") + `}`
 	base, _, _ := call(t, tidy{}, req("entries", body))
 	for name, r := range map[string]string{
-		"in the envelope": `{"contract":1,"features":[],"op":"entries","new":true,"body":` + body + `}`,
+		"in the envelope": `{"contract":2,"features":[],"op":"entries","new":true,"body":` + body + `}`,
 		"in the body":     req("entries", strings.Replace(body, `{"target"`, `{"newer":[1],"target"`, 1)),
 		"in an item":      req("entries", strings.Replace(body, `"round":1`, `"round":1,"note":"x"`, 1)),
 	} {

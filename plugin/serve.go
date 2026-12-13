@@ -117,7 +117,7 @@ func isNull(v json.RawMessage) bool { return string(bytes.TrimSpace(v)) == "null
 // dispatch decodes the body of op, calls the operation and finishes its answer.
 func dispatch(op wire.Op, body json.RawMessage, impl Plugin) wire.Response {
 	if !slices.Contains(wire.Ops(), op) {
-		return fail(&wire.Error{Code: wire.CodeUnsupported, Message: msg("the operation %q is not one of contract 1", []any{string(op)})})
+		return fail(&wire.Error{Code: wire.CodeUnsupported, Message: msg("the operation %q is not one of contract 2", []any{string(op)})})
 	}
 	switch op {
 	case wire.OpPlan:
@@ -342,5 +342,5 @@ func unknownTarget(t wire.Target) *wire.Error {
 	if slices.Contains(wire.Targets(), t) {
 		return nil
 	}
-	return &wire.Error{Code: wire.CodeUnsupported, Message: msg("the target %q is not one of contract 1", []any{string(t)}), Path: "/target"}
+	return &wire.Error{Code: wire.CodeUnsupported, Message: msg("the target %q is not one of contract 2", []any{string(t)}), Path: "/target"}
 }
