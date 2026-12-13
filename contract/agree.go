@@ -8,10 +8,11 @@ import (
 	"strings"
 )
 
-// Features is the features of the contract this SDK is written for, sorted. Contract 1 has two:
-// cache-vars, a grant's cache_vars in the manifest (manifest.schema.json, $defs cacheVars), and
-// off-entries, a preset entry switched off (wire.schema.json, preset.request entries, off).
-func Features() []string { return []string{"cache-vars", "off-entries"} }
+// Features is the features of the contract this SDK is written for, sorted. Contract 2 has three:
+// cache-vars, a grant's cache_vars in the manifest (manifest.schema.json, $defs cacheVars),
+// off-entries, a preset entry switched off (wire.schema.json, preset.request entries, off), and
+// tool-baseline, the manifest's baseline (manifest.schema.json, baseline).
+func Features() []string { return []string{"cache-vars", "off-entries", "tool-baseline"} }
 
 // Agree holds this SDK's contract number and features to what a gragas prints for
 // `gragas plugin contract --json`: one document with the number and the sorted list of features.
