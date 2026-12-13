@@ -29,6 +29,8 @@ jobs:
       os-label: '["macos-latest"]'
       # Tests that compare the tree with its last tag refuse a shallow clone.
       fetch-depth: 0
+      # Off while contract 2 breaks the API against v0.7.1 on purpose; it goes back on after v0.8.0.
+      api: false
       race: ${{ github.event_name == 'pull_request' && 'linux' || 'all' }}
       checks-os: ${{ github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]' }}
       # This module runs no golangci-lint today and has no config for it; gofmt and go vet still run.
