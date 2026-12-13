@@ -74,7 +74,7 @@ cat > "$stubdir/go" <<'EOF'
 printf '%s\n' "$STUB_GOVERSION" "$STUB_GOFLAGS" "$STUB_GOEXPERIMENT" "$STUB_GOWASM" "$STUB_GOFIPS140"
 EOF
 chmod +x "$stubdir/go"
-GO_PIN=go1.27.4
+GO_PIN=go1.27.5
 export GO_PIN
 plant_go() { # <the key planted> <GOVERSION> <GOFLAGS> <GOEXPERIMENT> <GOWASM> <GOFIPS140>
   out="$(STUB_GOVERSION="$2" STUB_GOFLAGS="$3" STUB_GOEXPERIMENT="$4" STUB_GOWASM="$5" STUB_GOFIPS140="$6" PATH="$stubdir:$PATH" sh "$here/go-env.sh" 2>&1)" && code=0 || code=$?
@@ -85,11 +85,11 @@ plant_go() { # <the key planted> <GOVERSION> <GOFLAGS> <GOEXPERIMENT> <GOWASM> <
     printf '%s\n' "$out" | grep -F -q -- "go builds with $1=" || red "go-env is red for $1, but not by name: $out"
   fi
 }
-plant_go none go1.27.4 "" "" "" off
-plant_go GOFLAGS go1.27.4 -tags=planted "" "" off
-plant_go GOEXPERIMENT go1.27.4 "" planted "" off
-plant_go GOWASM go1.27.4 "" "" satconv off
-plant_go GOFIPS140 go1.27.4 "" "" "" latest
+plant_go none go1.27.5 "" "" "" off
+plant_go GOFLAGS go1.27.5 -tags=planted "" "" off
+plant_go GOEXPERIMENT go1.27.5 "" planted "" off
+plant_go GOWASM go1.27.5 "" "" satconv off
+plant_go GOFIPS140 go1.27.5 "" "" "" latest
 plant_go GOVERSION go1.0 "" "" "" off
 
 [ "$fail" = 0 ] || exit 1
