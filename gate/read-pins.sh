@@ -21,7 +21,7 @@ awk '
     if (t != 1) { print "pins: TASK_PIN is not there once, as one version" > "/dev/stderr"; bad++ }
     if (g != 1) { print "pins: GITLEAKS_PIN is not there once, as one version" > "/dev/stderr"; bad++ }
     if (r != 1) { print "pins: GRAGAS_PIN is not there once, as one full commit" > "/dev/stderr"; bad++ }
-    if (c != 1) { print "pins: GOTOOLCHAIN is not there once, as one Go version (go1.27.4)" > "/dev/stderr"; bad++ }
+    if (c != 1) { print "pins: GOTOOLCHAIN is not there once, as one Go version (go1.27.5)" > "/dev/stderr"; bad++ }
     exit bad > 0
   }
 ' "$file"
