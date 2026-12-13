@@ -1,11 +1,6 @@
-# The tests, a caller of birdtable/ci's go-lib.yml. What each
-# shared job does and every setting: birdtable/ci docs/go-lib.md. Everything is pinned by commit: the repository allows
-# no other action reference, and a bump is a pull request here.
-# A pull request runs Linux alone, and the label ci:os adds macOS to its run. A push to main, a tag or a dispatch
-# also runs Windows and macOS, as go-lib's os legs, under -race.
-# It holds no secret, and its token reads the repository's contents alone.
+# .github/workflows/test.yml: the go-lib preset, written by birdtable/ci tools/callers from this file's
+# earlier jobs. What each job does and every setting: birdtable/ci docs/go-lib.md
 name: test
-
 on:
   push:
     branches: [main]
@@ -13,18 +8,21 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
-
+# birdtable/ci's standard concurrency block: a pull request or a dispatch cancels this file's older run
+# on the same ref, and no other run is ever cancelled. What it reads: birdtable/ci docs/own-ci.md
+concurrency:
+  group: >-
+    ${{ (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
+    && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/drain-')
+    && !startsWith(github.head_ref, 'drain-') && !startsWith(github.ref, 'refs/tags/')
+    && !(github.event.action == 'synchronize' && github.event.pull_request.draft)
+    && github.workflow_ref || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
-
-# One run per ref. A newer push to a pull request cancels the older run; a run on main or of a tag finishes.
-concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   ci:
-    uses: birdtable/ci/.github/workflows/go-lib.yml@65664bd4b22e7b209abd900cf3ddfd1c20b6430f # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@2e0297273e59374bf76f8d15ae58c274c8b42cd6 # main
     with:
       os-pr: ${{ github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]' }}
       macos: ${{ github.event_name == 'pull_request' && 'label' || 'always' }}
@@ -44,16 +42,14 @@ jobs:
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/rendered",
         "github.com/birdtable/gragas-plugin-sdk/sample",
         "github.com/birdtable/gragas-plugin-sdk/sample/cmd/tidy"]
-
-  # The one check of this workflow that is to be required: red unless the shared call is green.
-  # A green run of the whole tree uploads proved-tree-<tree>.
   verdict:
-    if: ${{ always() }}
+    if: always()
     needs: [ci]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: birdtable/ci/actions/verdict@65664bd4b22e7b209abd900cf3ddfd1c20b6430f # main
+      # A commit of birdtable/ci's main, which Dependabot moves on.
+      - uses: birdtable/ci/actions/verdict@2e0297273e59374bf76f8d15ae58c274c8b42cd6 # main
         with:
           needs: ${{ toJSON(needs) }}
           proof: true
