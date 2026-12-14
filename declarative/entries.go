@@ -23,7 +23,8 @@ import (
 // candidate generateTool writes, and Preset writes the files.
 
 // Plugin is a plugin whose operations are read from one adapter document, a tool's rules as a flat list: the
-// declarative plugin of the plugin contract. It provides all five operations: plan, entries, findings, rank and preset.
+// declarative plugin of the plugin contract. It provides five of the six operations: plan, entries, findings, rank and preset; merge answers unsupported, which a
+// plugin of its own provides.
 type Plugin struct {
 	plugin.Unsupported
 	ad model.Adapter
