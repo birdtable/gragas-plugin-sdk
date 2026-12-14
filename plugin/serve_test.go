@@ -222,6 +222,7 @@ func TestARequestTheSDKMeetsThatItDoesNotKnowIsUnsupported(t *testing.T) {
 			wire.OpFindings: `{"fixtures":[],` + gathered + `}`,
 			wire.OpRank:     `{"tool_version":"1.2.3","pairs":[{"key":"k","aspect":"value","preset":1,"found":2}]}`,
 			wire.OpPreset:   `{"tool_version":"1.2.3","inputs":[],"entries":[]}`,
+			wire.OpMerge:    `{"tool_version":"1.2.3","preset":[{"path":"a.json","data":{"text":"{}"}}]}`,
 		}[op]
 		out, _, e := call(t, plugin.Unsupported{}, req(string(op), body))
 		if e == nil || e.Code != wire.CodeUnsupported || e.Message == "" {
@@ -244,12 +245,12 @@ func TestARequestItCannotReadEndsInABugAndNeverInOK(t *testing.T) {
 		"null":                    `null`,
 		"two documents":           req("plan", `{`+good+`}`) + req("plan", `{`+good+`}`),
 		"no contract":             `{"features":[],"op":"plan","body":{}}`,
-		"no features":             `{"contract":2,"op":"plan","body":{}}`,
-		"no op":                   `{"contract":2,"features":[],"body":{}}`,
-		"no body":                 `{"contract":2,"features":[],"op":"plan"}`,
+		"no features":             `{"contract":3,"op":"plan","body":{}}`,
+		"no op":                   `{"contract":3,"features":[],"body":{}}`,
+		"no body":                 `{"contract":3,"features":[],"op":"plan"}`,
 		"a body that is a list":   req("plan", `[]`),
 		"a null body":             req("plan", `null`),
-		"features not strings":    `{"contract":2,"features":[1],"op":"plan","body":{}}`,
+		"features not strings":    `{"contract":3,"features":[1],"op":"plan","body":{}}`,
 		"a contract that is text": `{"contract":"2","features":[],"op":"plan","body":{}}`,
 		"no purpose":              req("plan", `{"target":"source","round":0,`+gathered+`}`),
 		"no tool version":         req("plan", `{"for":"run","target":"source","round":0,"config":[],"have":[]}`),
@@ -277,7 +278,7 @@ func TestAFieldItDoesNotKnowIsIgnored(t *testing.T) {
 	body := `{"target":"source",` + withStdout("max-len=300\n") + `}`
 	base, _, _ := call(t, tidy{}, req("entries", body))
 	for name, r := range map[string]string{
-		"in the envelope": `{"contract":2,"features":[],"op":"entries","new":true,"body":` + body + `}`,
+		"in the envelope": `{"contract":3,"features":[],"op":"entries","new":true,"body":` + body + `}`,
 		"in the body":     req("entries", strings.Replace(body, `{"target"`, `{"newer":[1],"target"`, 1)),
 		"in an item":      req("entries", strings.Replace(body, `"round":1`, `"round":1,"note":"x"`, 1)),
 	} {
@@ -385,6 +386,9 @@ func (e erring) Findings(wire.FindingsRequest) (wire.FindingsResponse, error) {
 }
 func (e erring) Rank(wire.RankRequest) (wire.RankResponse, error) {
 	return wire.RankResponse{}, e.fail()
+}
+func (e erring) Merge(wire.MergeRequest) (wire.MergeResponse, error) {
+	return wire.MergeResponse{}, e.fail()
 }
 func (e erring) Preset(wire.PresetRequest) (wire.PresetResponse, error) {
 	return wire.PresetResponse{}, e.fail()
@@ -647,4 +651,44 @@ func (whyNotes) Findings(wire.FindingsRequest) (wire.FindingsResponse, error) {
 
 func (whyNotes) Preset(wire.PresetRequest) (wire.PresetResponse, error) {
 	return wire.PresetResponse{Files: []wire.PresetFile{{Path: "a", Text: "x\n"}}, Notes: []string{strings.Repeat("a", 3000)}}, nil
+}
+
+// merging is a plugin whose merge answers what it holds, so the SDK's checks of the answer are the ones read.
+type merging struct {
+	plugin.Unsupported
+	answer wire.MergeResponse
+}
+
+func (m merging) Merge(wire.MergeRequest) (wire.MergeResponse, error) { return m.answer, nil }
+
+// TestTheMergeAnswerIsHeldToTheContract: a merged answer comes sorted by path, each file once; one that
+// says it merged and holds no file, a file twice, or nothing merged with a file, is a bug of the plugin, and
+// nothing to merge is a plain answer. Planted failure: the sort or the duplicate check dropped.
+func TestTheMergeAnswerIsHeldToTheContract(t *testing.T) {
+	t.Parallel()
+	body := `{"tool_version":"1.2.3","preset":[{"path":"a.json","data":{"text":"{}"}}]}`
+	f := func(p string) wire.PresetFile { return wire.PresetFile{Path: p, Text: "{}"} }
+	for _, c := range []struct {
+		name   string
+		answer wire.MergeResponse
+		bug    bool
+		first  string
+	}{
+		{"sorted", wire.MergeResponse{Merged: true, Files: []wire.PresetFile{f("b.json"), f("a.json")}}, false, `"path":"a.json"`},
+		{"nothing to merge", wire.MergeResponse{}, false, `"merged":false`},
+		{"merged, no file", wire.MergeResponse{Merged: true}, true, ""},
+		{"a file twice", wire.MergeResponse{Merged: true, Files: []wire.PresetFile{f("a.json"), f("a.json")}}, true, ""},
+		{"nothing merged, with a file", wire.MergeResponse{Files: []wire.PresetFile{f("a.json")}}, true, ""},
+	} {
+		out, _, e := call(t, merging{answer: c.answer}, req("merge", body))
+		switch {
+		case c.bug && (e == nil || e.Code != wire.CodeBug):
+			t.Errorf("%s: answered %s, want a bug", c.name, out)
+		case !c.bug && (e != nil || !strings.Contains(string(out), c.first)):
+			t.Errorf("%s: answered %s (%v), want %s", c.name, out, e, c.first)
+		}
+	}
+	if out, _, e := call(t, merging{}, req("merge", `{"tool_version":"1.2.3"}`)); e == nil || e.Code != wire.CodeBug {
+		t.Errorf("a merge with no preset: answered %s, want a bug", out)
+	}
 }
