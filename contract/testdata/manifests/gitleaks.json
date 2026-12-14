@@ -1,0 +1,46 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "gitleaks",
+  "version": "3.0.0",
+  "tool": "gitleaks",
+  "tool_versions": ">=1.0.0 <2.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "findings",
+    "preset"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "programs": [
+    {
+      "id": "gitleaks",
+      "versions": ">=1.0.0 <2.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/gitleaks"
+    }
+  ],
+  "wasm": "sha256:abababababababababababababababababababababababababababababababab",
+  "preset": {
+    "path": "gitleaks.toml",
+    "inputs": [],
+    "mark": true
+  },
+  "place": [
+    "gitleaks.toml"
+  ],
+  "setting": {
+    "file": "gitleaks.toml",
+    "argv": [
+      "--config",
+      "{file}"
+    ]
+  }
+}

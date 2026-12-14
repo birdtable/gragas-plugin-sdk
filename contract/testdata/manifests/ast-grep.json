@@ -1,0 +1,41 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "ast-grep",
+  "version": "3.0.0",
+  "tool": "ast-grep",
+  "tool_versions": ">=1.0.0 <2.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "rank",
+    "preset"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "programs": [
+    {
+      "id": "ast-grep",
+      "versions": ">=1.0.0 <2.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/ast-grep"
+    }
+  ],
+  "wasm": "sha256:abababababababababababababababababababababababababababababababab",
+  "place": [
+    "rules.yml"
+  ],
+  "setting": {
+    "file": "rules.yml",
+    "at": "/ruleDirs",
+    "form": "list"
+  }
+}

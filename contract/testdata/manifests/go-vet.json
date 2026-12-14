@@ -1,0 +1,30 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "go-vet",
+  "version": "3.0.0",
+  "tool": "go-vet",
+  "tool_versions": ">=1.0.0 <2.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "findings"
+  ],
+  "delivery": "none",
+  "extends": false,
+  "warning": true,
+  "programs": [
+    {
+      "id": "go-vet",
+      "versions": ">=1.0.0 <2.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/go-vet"
+    }
+  ],
+  "wasm": "sha256:abababababababababababababababababababababababababababababababab"
+}

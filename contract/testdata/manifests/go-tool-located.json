@@ -1,0 +1,47 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "go-tool-located",
+  "version": "3.0.0",
+  "tool": "go-tool",
+  "tool_versions": ">=1.0.0 <2.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "rank",
+    "preset"
+  ],
+  "delivery": "place",
+  "extends": false,
+  "warning": true,
+  "programs": [
+    {
+      "id": "go-tool",
+      "versions": ">=1.0.0 <2.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/go-tool"
+    }
+  ],
+  "wasm": "sha256:abababababababababababababababababababababababababababababababab",
+  "place": [
+    "rules.cfg"
+  ],
+  "setting": {
+    "file": "rules.cfg",
+    "argv": [
+      "-config",
+      "{file}"
+    ]
+  },
+  "locate": {
+    "modfile": "tools/go.mod",
+    "module": "example.com/go-tool"
+  }
+}
