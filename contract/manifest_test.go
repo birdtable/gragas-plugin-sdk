@@ -46,11 +46,11 @@ func mutate(t *testing.T, name string, edit func(m map[string]any)) []byte {
 // faultsOf is what the tool form of the schema says of doc: the oneOf at the root hides which member a fault is of.
 func faultsOf(t *testing.T, v *validator, doc []byte) []string {
 	t.Helper()
-	var inst any
-	if err := json.Unmarshal(doc, &inst); err != nil {
+	faults, err := v.against("#/$defs/tool", doc)
+	if err != nil {
 		t.Fatal(err)
 	}
-	return v.check(v.ref("#/$defs/tool"), inst, "")
+	return faults
 }
 
 func wantRefused(t *testing.T, v *validator, doc []byte, fragment string) {
@@ -82,8 +82,8 @@ func TestAV3JSONManifestValidatesAndAYAMLOrContract2OneIsRefused(t *testing.T) {
 	if faults, _ := v.Check(fixture(t, "contract-2.json")); len(faults) == 0 {
 		t.Error("a manifest of contract 2 is valid")
 	}
-	wantRefused(t, v, fixture(t, "contract-2.json"), "/contract: is not 3")
-	wantRefused(t, v, mutate(t, "go-vet.json", func(m map[string]any) { m["plugins"] = true }), `"plugins" is not a member`)
+	wantRefused(t, v, fixture(t, "contract-2.json"), "/contract: value must be 3")
+	wantRefused(t, v, mutate(t, "go-vet.json", func(m map[string]any) { m["plugins"] = true }), "additional properties 'plugins' not allowed")
 }
 
 // TestDeliveryIsChosenByAProjectsFile: ast-grep's placed file is named by a key of the project's own config, a
@@ -96,7 +96,7 @@ func TestDeliveryIsChosenByAProjectsFile(t *testing.T) {
 	}), "/setting")
 	wantRefused(t, v, mutate(t, "ast-grep.json", func(m map[string]any) {
 		m["setting"] = map[string]any{"file": "rules.yml", "at": "/ruleDirs", "form": "list", "argv": []any{"-c", "{file}"}}
-	}), "/setting: fits 0")
+	}), "/setting: 'oneOf' failed")
 	wantRefused(t, v, mutate(t, "ast-grep.json", func(m map[string]any) { m["delivery"] = "somewhere" }), "/delivery")
 }
 
@@ -105,7 +105,7 @@ func TestDeliveryIsChosenByAProjectsFile(t *testing.T) {
 func TestPlaceDrawsOnAPresetOp(t *testing.T) {
 	t.Parallel()
 	v := manifestValidator(t)
-	wantRefused(t, v, mutate(t, "gitleaks.json", func(m map[string]any) { m["place"] = []any{} }), "/place: 0 items")
+	wantRefused(t, v, mutate(t, "gitleaks.json", func(m map[string]any) { m["place"] = []any{} }), "/place: minItems: got 0")
 	wantRefused(t, v, mutate(t, "gitleaks.json", func(m map[string]any) { m["place"] = []any{"../gitleaks.toml"} }), "/place/0")
 	wantRefused(t, v, mutate(t, "gitleaks.json", func(m map[string]any) { m["provides"] = []any{"plan", "polish"} }), "/provides/1")
 }
@@ -145,8 +145,8 @@ func TestNothingToPlaceNothingToExtendIsDeliveryNone(t *testing.T) {
 	if m["delivery"] != "none" || m["extends"] != false || m["place"] != nil {
 		t.Errorf("go-vet.json is not the nothing-to-place form: %v", m)
 	}
-	wantRefused(t, v, mutate(t, "go-vet.json", func(m map[string]any) { delete(m, "delivery") }), `"delivery" is missing`)
-	wantRefused(t, v, mutate(t, "go-vet.json", func(m map[string]any) { m["place"] = []any{} }), "/place: 0 items")
+	wantRefused(t, v, mutate(t, "go-vet.json", func(m map[string]any) { delete(m, "delivery") }), "missing property 'delivery'")
+	wantRefused(t, v, mutate(t, "go-vet.json", func(m map[string]any) { m["place"] = []any{} }), "/place: minItems: got 0")
 }
 
 // TestALocatorIsInToolsGoModAndGoSum: a Go tool's locator names a modfile and a module, and gragas reads the hash
@@ -163,13 +163,13 @@ func TestALocatorIsInToolsGoModAndGoSum(t *testing.T) {
 	}
 	wantRefused(t, v, mutate(t, "go-tool-located.json", func(m map[string]any) {
 		m["locate"] = map[string]any{"modfile": "tools/go.mod"}
-	}), "/locate: fits 0")
+	}), "/locate: 'oneOf' failed")
 	wantRefused(t, v, mutate(t, "go-tool-located.json", func(m map[string]any) {
 		m["locate"] = map[string]any{"modfile": "/tools/go.mod", "module": "example.com/go-tool"}
-	}), "/locate: fits 0")
+	}), "/locate: 'oneOf' failed")
 	wantRefused(t, v, mutate(t, "go-tool-located.json", func(m map[string]any) {
 		m["locate"] = map[string]any{"modfile": "tools/go.mod", "module": "example.com/go-tool", "name": "/name", "version": "/version", "manifest": "package.json"}
-	}), "/locate: fits 0")
+	}), "/locate: 'oneOf' failed")
 }
 
 // TestAnEslintManifestNamesWhereTheProjectsConfigImportsTheBuild: eslint's manifest holds the package locator, the
