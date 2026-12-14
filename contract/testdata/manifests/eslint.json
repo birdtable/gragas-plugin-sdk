@@ -1,0 +1,46 @@
+{
+  "contract": 3,
+  "needs": [],
+  "kind": "tool",
+  "name": "eslint",
+  "version": "3.0.0",
+  "tool": "eslint",
+  "tool_versions": ">=1.0.0 <2.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "rank",
+    "preset"
+  ],
+  "delivery": "extend",
+  "extends": true,
+  "warning": true,
+  "programs": [
+    {
+      "id": "eslint",
+      "versions": ">=1.0.0 <2.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/eslint"
+    }
+  ],
+  "wasm": "sha256:abababababababababababababababababababababababababababababababab",
+  "resolve_from": "node_modules",
+  "locate": {
+    "manifest": "node_modules/gragas-eslint-config/package.json",
+    "name": "/name",
+    "version": "/version"
+  },
+  "wiring": {
+    "import": {
+      "at": "/extends",
+      "form": "list",
+      "target": "{build}"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "contract": 2,
+  "needs": [],
+  "kind": "tool",
+  "name": "golangci-lint",
+  "version": "3.0.0",
+  "tool": "golangci-lint",
+  "tool_versions": ">=1.0.0 <2.0.0",
+  "targets": [
+    "source"
+  ],
+  "provides": [
+    "plan",
+    "entries",
+    "findings",
+    "rank",
+    "preset"
+  ],
+  "delivery": "extend",
+  "extends": true,
+  "warning": true,
+  "programs": [
+    {
+      "id": "golangci-lint",
+      "versions": ">=1.0.0 <2.0.0",
+      "version_argv": [
+        "--version"
+      ],
+      "path": ".tools/bin/golangci-lint"
+    }
+  ],
+  "wasm": "sha256:abababababababababababababababababababababababababababababababab"
+}

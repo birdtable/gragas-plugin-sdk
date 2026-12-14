@@ -1,0 +1,6 @@
+contract: 3
+needs: []
+kind: tool
+name: golangci-lint
+version: 3.0.0
+tool: golangci-lint
