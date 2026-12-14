@@ -8,4 +8,4 @@ require (
 	golang.org/x/mod v0.42.0
 )
 
-require golang.org/x/text v0.14.0 // indirect
+require golang.org/x/text v0.44.0 // indirect
