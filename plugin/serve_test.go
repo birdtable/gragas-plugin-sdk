@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -700,10 +701,15 @@ func TestTheMergeAnswerIsHeldToTheContract(t *testing.T) {
 		{"an empty path", "", "", true},
 		{"a note at 1024", "a.json", strings.Repeat("n", 1024), false},
 		{"a note past 1024", "a.json", strings.Repeat("n", 1025), true},
+		{"100 notes", "a.json", "", false},
+		{"101 notes", "a.json", "", true},
 	} {
 		ans := wire.MergeResponse{Merged: true, Files: []wire.PresetFile{f(c.path)}}
 		if c.note != "" {
 			ans.Notes = []string{c.note}
+		}
+		if n, _ := strconv.Atoi(strings.Fields(c.name + " 0")[0]); n >= 100 && strings.HasSuffix(c.name, "notes") {
+			ans.Notes = make([]string, n)
 		}
 		out, _, e := call(t, merging{answer: ans}, req("merge", body))
 		if c.bug != (e != nil && e.Code == wire.CodeBug) || (!c.bug && e != nil) {
