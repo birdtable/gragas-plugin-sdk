@@ -1,5 +1,5 @@
 // Package wire holds the types of plugin contract 2's wire: the request and response of each of the
-// five operations, as contract/v2/wire.schema.json writes them.
+// five operations, as contract/v3/wire.schema.json writes them.
 //
 // These types are hand-written to the schema's exact shapes until gragas's generator writes them;
 // its output replaces this file and the package keeps its names, so no plugin's import moves. A test holds each
