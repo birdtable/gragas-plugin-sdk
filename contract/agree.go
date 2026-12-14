@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Features is the features of the contract this SDK is written for, sorted. Contract 2 has three:
+// Features is the features of the contract this SDK is written for, sorted. Contract 3 has three:
 // cache-vars, a grant's cache_vars in the manifest (manifest.schema.json, $defs cacheVars),
 // off-entries, a preset entry switched off (wire.schema.json, preset.request entries, off), and
 // tool-baseline, the manifest's baseline (manifest.schema.json, baseline).

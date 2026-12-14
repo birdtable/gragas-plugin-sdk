@@ -26,6 +26,10 @@ func (served) Findings(wire.FindingsRequest) (wire.FindingsResponse, error) {
 
 func (served) Rank(wire.RankRequest) (wire.RankResponse, error) { return wire.RankResponse{}, nil }
 
+func (served) Merge(wire.MergeRequest) (wire.MergeResponse, error) {
+	return wire.MergeResponse{}, nil
+}
+
 func (served) Preset(wire.PresetRequest) (wire.PresetResponse, error) {
 	return wire.PresetResponse{}, nil
 }

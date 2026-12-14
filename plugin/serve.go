@@ -117,7 +117,7 @@ func isNull(v json.RawMessage) bool { return string(bytes.TrimSpace(v)) == "null
 // dispatch decodes the body of op, calls the operation and finishes its answer.
 func dispatch(op wire.Op, body json.RawMessage, impl Plugin) wire.Response {
 	if !slices.Contains(wire.Ops(), op) {
-		return fail(&wire.Error{Code: wire.CodeUnsupported, Message: msg("the operation %q is not one of contract 2", []any{string(op)})})
+		return fail(&wire.Error{Code: wire.CodeUnsupported, Message: msg("the operation %q is not one of contract 3", []any{string(op)})})
 	}
 	switch op {
 	case wire.OpPlan:
@@ -128,6 +128,8 @@ func dispatch(op wire.Op, body json.RawMessage, impl Plugin) wire.Response {
 		return run(op, body, impl.Findings, checkFindings, finishFindings)
 	case wire.OpRank:
 		return run(op, body, impl.Rank, checkRank, finishRank)
+	case wire.OpMerge:
+		return run(op, body, impl.Merge, checkMerge, finishMerge)
 	default:
 		return run(op, body, impl.Preset, checkPreset, finishPreset)
 	}
@@ -187,7 +189,7 @@ func codeFor(op wire.Op, round int, err error) *wire.Error {
 	case wire.CodeUnreadable:
 		valid = op == wire.OpEntries || op == wire.OpFindings || (op == wire.OpPlan && round > 0)
 	case wire.CodeRefused:
-		valid = op == wire.OpPlan || op == wire.OpPreset
+		valid = op == wire.OpPlan || op == wire.OpPreset || op == wire.OpMerge
 	default:
 		valid = false
 	}
@@ -306,6 +308,48 @@ func checkRank(r *wire.RankRequest, body json.RawMessage) *wire.Error {
 	return nil
 }
 
+func checkMerge(r *wire.MergeRequest, body json.RawMessage) *wire.Error {
+	if e := missing(body, "", "tool_version", "preset"); e != nil {
+		return e
+	}
+	if len(r.Preset) == 0 || len(r.Preset) > 16 || len(r.Project) > 16 {
+		return bug("/preset", "a merge is asked for 1 to 16 preset files and at most 16 project files")
+	}
+	return checkVersion(r.ToolVersion)
+}
+
+func finishMerge(_ *wire.MergeRequest, r *wire.MergeResponse) *wire.Error {
+	if len(r.Notes) > 100 {
+		return bug("/notes", "a merge answers at most 100 notes")
+	}
+	for i, n := range r.Notes {
+		if len(n) > 1024 {
+			return bug(fmt.Sprintf("/notes/%d", i), "a note of a merge is at most 1024 bytes")
+		}
+	}
+	if !r.Merged {
+		if len(r.Files) > 0 {
+			return bug("/files", "a merge that says it merged nothing carries files")
+		}
+		return nil
+	}
+	if len(r.Files) == 0 || len(r.Files) > 16 {
+		return bug("/files", "a merge that merged answers 1 to 16 files")
+	}
+	for i, f := range r.Files {
+		if f.Path == "" || len(f.Path) > 4096 {
+			return bug(fmt.Sprintf("/files/%d/path", i), "a merged file's path is 1 to 4096 bytes")
+		}
+	}
+	slices.SortStableFunc(r.Files, func(a, b wire.PresetFile) int { return strings.Compare(a.Path, b.Path) })
+	for i := 1; i < len(r.Files); i++ {
+		if r.Files[i].Path == r.Files[i-1].Path {
+			return bug("/files", "the merged file %q is answered twice", r.Files[i].Path)
+		}
+	}
+	return nil
+}
+
 func checkPreset(r *wire.PresetRequest, body json.RawMessage) *wire.Error {
 	if e := missing(body, "", "tool_version", "entries", "inputs"); e != nil {
 		return e
@@ -342,5 +386,5 @@ func unknownTarget(t wire.Target) *wire.Error {
 	if slices.Contains(wire.Targets(), t) {
 		return nil
 	}
-	return &wire.Error{Code: wire.CodeUnsupported, Message: msg("the target %q is not one of contract 2", []any{string(t)}), Path: "/target"}
+	return &wire.Error{Code: wire.CodeUnsupported, Message: msg("the target %q is not one of contract 3", []any{string(t)}), Path: "/target"}
 }
