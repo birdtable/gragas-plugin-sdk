@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
+	"sync"
 	"unicode"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/birdtable/gragas-plugin-sdk/contract"
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon"
 )
 
@@ -24,245 +27,100 @@ func refusedHarness(format string, a ...any) error {
 // the file patterns of its rules, and the form of its before-edit hook. The SDK names no harness: everything true of
 // one is in its manifest.
 type Harness struct {
-	Name, Version string
-	// Folder is the folder below the project where the index and the rule files go, with / between its segments.
-	Folder string
-	// Index is the index's file name in Folder.
-	Index       string
-	FilePattern FilePattern
-	Hook        Hook
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Harness struct {
+		// Folder is the folder below the project where the index and the rule files go, with / between its segments.
+		Folder string `json:"folder"`
+		// Index is the index's file name in Folder.
+		Index       string      `json:"index"`
+		FilePattern FilePattern `json:"file_pattern"`
+		Hook        Hook        `json:"hook"`
+	} `json:"harness"`
 }
 
 // FilePattern is the harness's field that holds the file patterns of a rule file, which may be several.
 type FilePattern struct {
 	// Field is the key of the rule file's front matter.
-	Field string
-	// List is the list form, one item per pattern; otherwise the patterns are one string joined by Separator.
-	List      bool
-	Separator string
+	Field string `json:"field"`
+	// Form is list, one item per pattern, or string, the patterns joined by Separator.
+	Form      string `json:"form"`
+	Separator string `json:"separator"`
 }
 
 // Hook is the harness's before-edit hook. gragas prints it and never writes it.
 type Hook struct {
 	// File is the settings file the hook stands in.
-	File    string
-	Event   string
-	Matcher string
-	// Argv holds the words of the hook's command, with {query} and {file} left in them.
-	Argv []string
+	File    string `json:"file"`
+	Event   string `json:"event"`
+	Matcher string `json:"matcher"`
+	// Argv holds the words of the hook's command, with {query} and {file} left in them: the schema names {file} as
+	// the file about to be edited, and each harness plugin maps it.
+	Argv []string `json:"argv"`
 }
 
-// The patterns of contract 3's schema for the fields below, held word for word.
 var (
-	harnessWord    = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	harnessSemver  = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
-	harnessWasm    = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
-	harnessNeed    = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
-	harnessSegment = regexp.MustCompile(`^\.{0,2}[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$`)
-	harnessPlace   = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$`)
-	harnessHookDir = regexp.MustCompile(`^\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$`)
-	harnessField   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
-	harnessSep     = regexp.MustCompile(`^[ ,;]+$`)
-	harnessEvent   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
-	harnessMatcher = regexp.MustCompile(`^[A-Za-z0-9_|*-]+$`)
-	harnessArg     = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+-]|\{query\}|\{file\})+$`)
+	manifestOnce   sync.Once
+	manifestSchema *jsonschema.Schema
+	manifestErr    error
 )
 
-// folders no harness may write into: gragas is the only writer of .gragas, and the others run code at commit.
-var harnessBarred = map[string]bool{".git": true, ".github": true, ".gragas": true, ".husky": true, ".githooks": true}
+// schema is contract 3's manifest schema, the copy the SDK carries, compiled once.
+func schema() (*jsonschema.Schema, error) {
+	manifestOnce.Do(func() {
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(contract.Manifest()))
+		if err != nil {
+			manifestErr = err
+			return
+		}
+		c := jsonschema.NewCompiler()
+		const url = "manifest.schema.json"
+		if manifestErr = c.AddResource(url, doc); manifestErr == nil {
+			manifestSchema, manifestErr = c.Compile(url)
+		}
+	})
+	return manifestSchema, manifestErr
+}
 
-// ReadHarness reads the manifest of a harness plugin, as contract 3 says it: JSON alone, strict, with no field
-// the schema does not name and each one it requires.
+// ReadHarness reads the manifest of a harness plugin as contract 3 says it: JSON alone, with no key twice, held to
+// the schema, and of the kind harness. The schema is the only copy of the field rules.
 func ReadHarness(manifest []byte) (Harness, error) {
-	v, err := canon.Decode(manifest)
+	if _, err := canon.Decode(manifest); err != nil {
+		return Harness{}, refusedHarness("the manifest is not JSON: %v", err)
+	}
+	s, err := schema()
+	if err != nil {
+		return Harness{}, fmt.Errorf("the contract's manifest schema does not compile: %w", err)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(manifest))
 	if err != nil {
 		return Harness{}, refusedHarness("the manifest is not JSON: %v", err)
 	}
-	top, ok := v.(canon.Object)
-	if !ok {
-		return Harness{}, refusedHarness("the manifest is not an object")
+	if err := s.Validate(doc); err != nil {
+		return Harness{}, refusedHarness("the manifest does not hold to contract 3: %v", err)
 	}
-	if err := harnessTop(top); err != nil {
-		return Harness{}, err
+	var h Harness
+	var kind struct {
+		Kind string `json:"kind"`
 	}
-	inner, err := harnessObject(top, "harness", "folder", "index", "file_pattern", "hook")
-	if err != nil {
-		return Harness{}, err
+	if err := json.Unmarshal(manifest, &kind); err != nil || kind.Kind != "harness" {
+		return Harness{}, refusedHarness("kind is not harness")
 	}
-	h := Harness{Name: harnessText(top["name"]), Version: harnessText(top["version"])}
-	if err := h.readWhere(inner); err != nil {
-		return Harness{}, err
+	if err := json.Unmarshal(manifest, &h); err != nil {
+		return Harness{}, refusedHarness("the manifest does not read: %v", err)
 	}
-	if h.FilePattern, err = readFilePattern(inner["file_pattern"]); err != nil {
-		return Harness{}, err
-	}
-	if h.Hook, err = readHook(inner["hook"]); err != nil {
-		return Harness{}, err
-	}
-	return h, nil
+	return h, h.Harness.FilePattern.check()
 }
 
-func harnessText(v canon.Value) string {
-	s, _ := v.(canon.String)
-	return string(s)
-}
-
-// harnessObject is the member key of o as an object that holds exactly the keys named, and each of them.
-func harnessObject(o canon.Object, key string, keys ...string) (canon.Object, error) {
-	m, ok := o[key].(canon.Object)
-	if !ok {
-		return nil, refusedHarness("%s is missing or is not an object", key)
+// check holds what the schema leaves to the opener: a separator where the form is string, and none where it is list.
+func (f FilePattern) check() error {
+	if f.Form == "string" && f.Separator == "" {
+		return refusedHarness("file_pattern is a string and has no separator")
 	}
-	return m, harnessKeys(key, m, keys, nil)
-}
-
-// harnessKeys refuses a member of m that is neither required nor optional, and a required one that is missing.
-func harnessKeys(where string, m canon.Object, required, optional []string) error {
-	known := map[string]bool{}
-	for _, k := range required {
-		known[k] = true
-		if _, ok := m[k]; !ok {
-			return refusedHarness("%s has no %s", where, k)
-		}
-	}
-	for _, k := range optional {
-		known[k] = true
-	}
-	for k := range m {
-		if !known[k] {
-			return refusedHarness("%s has %q, which contract 3 does not name", where, k)
-		}
+	if f.Form == "list" && f.Separator != "" {
+		return refusedHarness("file_pattern is a list and has a separator")
 	}
 	return nil
-}
-
-func harnessTop(top canon.Object) error {
-	if err := harnessKeys("the manifest", top, []string{"contract", "needs", "kind", "name", "version", "harness", "wasm"}, nil); err != nil {
-		return err
-	}
-	if n, ok := top["contract"].(canon.Int); !ok || n != 3 {
-		return refusedHarness("contract is not 3: a contract-2 manifest is refused")
-	}
-	if harnessText(top["kind"]) != "harness" {
-		return refusedHarness("kind is not harness")
-	}
-	for key, re := range map[string]*regexp.Regexp{"name": harnessWord, "version": harnessSemver, "wasm": harnessWasm} {
-		if s := harnessText(top[key]); !re.MatchString(s) || len(s) > 256 || (key == "name" && len(s) > 64) {
-			return refusedHarness("%s %q is not in the form contract 3 gives it", key, s)
-		}
-	}
-	return harnessNeeds(top["needs"])
-}
-
-func harnessNeeds(v canon.Value) error {
-	needs, ok := v.(canon.Array)
-	if !ok || len(needs) > 64 {
-		return refusedHarness("needs is not a list of at most 64 features")
-	}
-	seen := map[string]bool{}
-	for _, n := range needs {
-		s := harnessText(n)
-		if len(s) > 64 || !harnessNeed.MatchString(s) || seen[s] {
-			return refusedHarness("needs holds %q, which is not one feature once", s)
-		}
-		seen[s] = true
-	}
-	return nil
-}
-
-func (h *Harness) readWhere(inner canon.Object) error {
-	folder, index := harnessText(inner["folder"]), harnessText(inner["index"])
-	if err := checkFolder(folder); err != nil {
-		return err
-	}
-	if len(index) > 128 || !harnessPlace.MatchString(index) || strings.EqualFold(index, "config") {
-		return refusedHarness("index %q is not one file name, and is never config", index)
-	}
-	h.Folder, h.Index = folder, index
-	return nil
-}
-
-// checkFolder holds the folder to contract 3's rule: relative, every segment a name, and none of the folders that
-// run code at commit or that gragas alone writes, in any case.
-func checkFolder(folder string) error {
-	if folder == "" || len(folder) > 4096 {
-		return refusedHarness("folder is empty or past 4096 bytes")
-	}
-	for _, seg := range strings.Split(folder, "/") {
-		if !harnessSegment.MatchString(seg) {
-			return refusedHarness("folder %q has the segment %q, which is not a name (no empty, ., .. or trailing dot)", folder, seg)
-		}
-		if harnessBarred[strings.ToLower(seg)] {
-			return refusedHarness("folder %q has the segment %q, which no harness may write into", folder, seg)
-		}
-	}
-	return nil
-}
-
-func readFilePattern(v canon.Value) (FilePattern, error) {
-	o, ok := v.(canon.Object)
-	if !ok {
-		return FilePattern{}, refusedHarness("file_pattern is not an object")
-	}
-	if err := harnessKeys("file_pattern", o, []string{"field", "form"}, []string{"separator"}); err != nil {
-		return FilePattern{}, err
-	}
-	f := FilePattern{Field: harnessText(o["field"])}
-	if len(f.Field) > 64 || !harnessField.MatchString(f.Field) {
-		return FilePattern{}, refusedHarness("file_pattern field %q is not a front matter key", f.Field)
-	}
-	sep, hasSep := o["separator"]
-	switch harnessText(o["form"]) {
-	case "list":
-		f.List = true
-		if hasSep {
-			return FilePattern{}, refusedHarness("file_pattern is a list and has a separator")
-		}
-	case "string":
-		f.Separator = harnessText(sep)
-		if !hasSep || len(f.Separator) > 4 || !harnessSep.MatchString(f.Separator) {
-			return FilePattern{}, refusedHarness("file_pattern is a string and has no separator of spaces, commas and semicolons")
-		}
-	default:
-		return FilePattern{}, refusedHarness("file_pattern form is not list or string")
-	}
-	return f, nil
-}
-
-func readHook(v canon.Value) (Hook, error) {
-	o, ok := v.(canon.Object)
-	if !ok {
-		return Hook{}, refusedHarness("hook is not an object")
-	}
-	if err := harnessKeys("hook", o, []string{"file", "event", "argv"}, []string{"matcher"}); err != nil {
-		return Hook{}, err
-	}
-	h := Hook{File: harnessText(o["file"]), Event: harnessText(o["event"]), Matcher: harnessText(o["matcher"])}
-	if len(h.File) > 4096 || !harnessHookDir.MatchString(h.File) || len(h.Event) > 64 || !harnessEvent.MatchString(h.Event) {
-		return Hook{}, refusedHarness("hook file %q or event %q is not in the form contract 3 gives it", h.File, h.Event)
-	}
-	if _, has := o["matcher"]; has && (len(h.Matcher) > 128 || !harnessMatcher.MatchString(h.Matcher)) {
-		return Hook{}, refusedHarness("hook matcher %q is not in the form contract 3 gives it", h.Matcher)
-	}
-	argv, err := readArgv(o["argv"])
-	h.Argv = argv
-	return h, err
-}
-
-func readArgv(v canon.Value) ([]string, error) {
-	words, ok := v.(canon.Array)
-	if !ok || len(words) == 0 || len(words) > 16 {
-		return nil, refusedHarness("hook argv is not 1 to 16 words")
-	}
-	argv := make([]string, 0, len(words))
-	for _, w := range words {
-		s := harnessText(w)
-		if len(s) > 256 || !harnessArg.MatchString(s) {
-			return nil, refusedHarness("hook argv word %q is not in the form contract 3 gives it", s)
-		}
-		argv = append(argv, s)
-	}
-	return argv, nil
 }
 
 // Patterns is how a rule file's front matter carries its file patterns, as the harness's field says: one line of
@@ -278,7 +136,7 @@ func (f FilePattern) Patterns(patterns []string) (string, error) {
 			return "", err
 		}
 	}
-	if !f.List {
+	if f.Form == "string" {
 		return f.Field + ": " + quote(strings.Join(patterns, f.Separator)) + "\n", nil
 	}
 	var b strings.Builder
@@ -293,7 +151,7 @@ func (f FilePattern) checkPattern(p string) error {
 	if p == "" || strings.IndexFunc(p, unicode.IsControl) >= 0 {
 		return refusedHarness("the file pattern %q is empty or holds a control character", p)
 	}
-	if !f.List && strings.ContainsAny(p, f.Separator) {
+	if f.Form == "string" && strings.ContainsAny(p, f.Separator) {
 		return refusedHarness("the file pattern %q holds a character of the separator %q", p, f.Separator)
 	}
 	return nil
@@ -310,14 +168,45 @@ func quote(s string) string {
 }
 
 // Line is the words of the hook's command with {query} replaced by the saved query it runs. {file} stays in them:
-// the harness gives it at the edit. The query is one word of the form the manifest's words take.
+// the schema has the harness give the file about to be edited. Each word it returns holds to the schema's form of a
+// hook word, so a query that is not one such word is refused, and so is one that holds a brace.
 func (h Hook) Line(query string) ([]string, error) {
-	if len(query) > 256 || !harnessArg.MatchString(query) || strings.ContainsAny(query, "{}") {
-		return nil, refusedHarness("the query %q is not one word", query)
+	word, err := hookWord()
+	if err != nil {
+		return nil, err
+	}
+	if strings.ContainsAny(query, "{}") {
+		return nil, refusedHarness("the query %q holds a brace", query)
 	}
 	line := make([]string, len(h.Argv))
 	for i, w := range h.Argv {
 		line[i] = strings.ReplaceAll(w, "{query}", query)
+		if err := word.Validate(line[i]); err != nil {
+			return nil, refusedHarness("the query %q makes the word %q, which is not a hook word", query, line[i])
+		}
 	}
 	return line, nil
+}
+
+var (
+	wordOnce sync.Once
+	wordOf   *jsonschema.Schema
+	wordErr  error
+)
+
+// hookWord is the schema's subschema for one word of a hook's argv.
+func hookWord() (*jsonschema.Schema, error) {
+	wordOnce.Do(func() {
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(contract.Manifest()))
+		if err != nil {
+			wordErr = err
+			return
+		}
+		c := jsonschema.NewCompiler()
+		const url = "manifest.schema.json"
+		if wordErr = c.AddResource(url, doc); wordErr == nil {
+			wordOf, wordErr = c.Compile(url + "#/$defs/harness/properties/harness/properties/hook/properties/argv/items")
+		}
+	})
+	return wordOf, wordErr
 }

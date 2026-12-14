@@ -60,10 +60,10 @@ func TestAHarnessManifestWithThreePatternsOnOneRuleFileValidates(t *testing.T) {
 	t.Parallel()
 	patterns := []string{"**/*.go", "cmd/**", "internal/*/x.go"}
 	list := readFixture(t)
-	if list.Folder != ".fixture/rules" || list.Index != "INDEX.md" || list.Name != "fixture-harness" {
+	if list.Harness.Folder != ".fixture/rules" || list.Harness.Index != "INDEX.md" || list.Name != "fixture-harness" {
 		t.Fatalf("read %+v", list)
 	}
-	got, err := list.FilePattern.Patterns(patterns)
+	got, err := list.Harness.FilePattern.Patterns(patterns)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestAHarnessManifestWithThreePatternsOnOneRuleFileValidates(t *testing.T) {
 		t.Fatalf("list form\n got %q\nwant %q", got, wantList)
 	}
 	str := readFixture(t, `"form": "list"`, `"form": "string", "separator": ","`)
-	got, err = str.FilePattern.Patterns(patterns)
+	got, err = str.Harness.FilePattern.Patterns(patterns)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,10 +88,10 @@ func TestAHarnessManifestWithThreePatternsOnOneRuleFileValidates(t *testing.T) {
 func TestAHookLineThatRunsASavedQueryIsAccepted(t *testing.T) {
 	t.Parallel()
 	h := readFixture(t)
-	if h.Hook.File != ".fixture/settings.json" || h.Hook.Event != "PreEdit" || h.Hook.Matcher != "Edit|Write" {
-		t.Fatalf("read %+v", h.Hook)
+	if h.Harness.Hook.File != ".fixture/settings.json" || h.Harness.Hook.Event != "PreEdit" || h.Harness.Hook.Matcher != "Edit|Write" {
+		t.Fatalf("read %+v", h.Harness.Hook)
 	}
-	got, err := h.Hook.Line("rules-for-file")
+	got, err := h.Harness.Hook.Line("rules-for-file")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestAHookLineRefusesAQueryThatIsNotOneWord(t *testing.T) {
 	t.Parallel()
 	h := readFixture(t)
 	for _, q := range []string{"", "a b", "a;b", `a"b`, "{file}", "$(x)", "a\nb"} {
-		if _, err := h.Hook.Line(q); !errors.Is(err, declarative.ErrHarness) {
+		if _, err := h.Harness.Hook.Line(q); !errors.Is(err, declarative.ErrHarness) {
 			t.Errorf("query %q: err %v", q, err)
 		}
 	}
@@ -141,8 +141,8 @@ func TestAFolderThatCouldReachOrRunCodeIsRefused(t *testing.T) {
 		}
 	}
 	for _, f := range []string{".harness", "..x", "a/.harness/b", "_x", "-x", ".gitx", "git"} {
-		if h := readFixture(t, `".fixture/rules"`, quoted(f)); h.Folder != f {
-			t.Errorf("folder %q read as %q", f, h.Folder)
+		if h := readFixture(t, `".fixture/rules"`, quoted(f)); h.Harness.Folder != f {
+			t.Errorf("folder %q read as %q", f, h.Harness.Folder)
 		}
 	}
 }
@@ -190,8 +190,8 @@ func TestAPatternFieldHoldsTheFormItNames(t *testing.T) {
 // Risk: a brace glob such as {a,b} written into a comma-joined string reads back as two patterns.
 func TestPatternsRefusesWhatWouldReadBackWrong(t *testing.T) {
 	t.Parallel()
-	list := readFixture(t).FilePattern
-	str := readFixture(t, `"form": "list"`, `"form": "string", "separator": ","`).FilePattern
+	list := readFixture(t).Harness.FilePattern
+	str := readFixture(t, `"form": "list"`, `"form": "string", "separator": ","`).Harness.FilePattern
 	for _, ps := range [][]string{nil, {}, {""}, {"a", "b\nc"}, {"a\x00"}} {
 		if _, err := list.Patterns(ps); !errors.Is(err, declarative.ErrHarness) {
 			t.Errorf("list %q: err %v", ps, err)
