@@ -319,6 +319,14 @@ func checkMerge(r *wire.MergeRequest, body json.RawMessage) *wire.Error {
 }
 
 func finishMerge(_ *wire.MergeRequest, r *wire.MergeResponse) *wire.Error {
+	if len(r.Notes) > 100 {
+		return bug("/notes", "a merge answers at most 100 notes")
+	}
+	for i, n := range r.Notes {
+		if len(n) > 1024 {
+			return bug(fmt.Sprintf("/notes/%d", i), "a note of a merge is at most 1024 bytes")
+		}
+	}
 	if !r.Merged {
 		if len(r.Files) > 0 {
 			return bug("/files", "a merge that says it merged nothing carries files")
@@ -327,6 +335,11 @@ func finishMerge(_ *wire.MergeRequest, r *wire.MergeResponse) *wire.Error {
 	}
 	if len(r.Files) == 0 || len(r.Files) > 16 {
 		return bug("/files", "a merge that merged answers 1 to 16 files")
+	}
+	for i, f := range r.Files {
+		if f.Path == "" || len(f.Path) > 4096 {
+			return bug(fmt.Sprintf("/files/%d/path", i), "a merged file's path is 1 to 4096 bytes")
+		}
 	}
 	slices.SortStableFunc(r.Files, func(a, b wire.PresetFile) int { return strings.Compare(a.Path, b.Path) })
 	for i := 1; i < len(r.Files); i++ {
