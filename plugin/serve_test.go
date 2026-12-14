@@ -688,6 +688,28 @@ func TestTheMergeAnswerIsHeldToTheContract(t *testing.T) {
 			t.Errorf("%s: answered %s (%v), want %s", c.name, out, e, c.first)
 		}
 	}
+	// The bounds of the schema: a path of 1 to 4096 bytes and a note of at most 1024 hold, one past them is a bug.
+	for _, c := range []struct {
+		name string
+		path string
+		note string
+		bug  bool
+	}{
+		{"a path at 4096", strings.Repeat("p", 4096), "", false},
+		{"a path past 4096", strings.Repeat("p", 4097), "", true},
+		{"an empty path", "", "", true},
+		{"a note at 1024", "a.json", strings.Repeat("n", 1024), false},
+		{"a note past 1024", "a.json", strings.Repeat("n", 1025), true},
+	} {
+		ans := wire.MergeResponse{Merged: true, Files: []wire.PresetFile{f(c.path)}}
+		if c.note != "" {
+			ans.Notes = []string{c.note}
+		}
+		out, _, e := call(t, merging{answer: ans}, req("merge", body))
+		if c.bug != (e != nil && e.Code == wire.CodeBug) || (!c.bug && e != nil) {
+			t.Errorf("%s: answered %.80s, bug wanted %v", c.name, out, c.bug)
+		}
+	}
 	if out, _, e := call(t, merging{}, req("merge", `{"tool_version":"1.2.3"}`)); e == nil || e.Code != wire.CodeBug {
 		t.Errorf("a merge with no preset: answered %s, want a bug", out)
 	}
