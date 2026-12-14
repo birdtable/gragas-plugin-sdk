@@ -1,5 +1,5 @@
-// Package wire holds the types of plugin contract 2's wire: the request and response of each of the
-// five operations, as contract/v2/wire.schema.json writes them.
+// Package wire holds the types of plugin contract 3's wire: the request and response of each of the
+// five operations, as contract/v3/wire.schema.json writes them.
 //
 // These types are hand-written to the schema's exact shapes until gragas's generator writes them;
 // its output replaces this file and the package keeps its names, so no plugin's import moves. A test holds each
@@ -25,17 +25,18 @@ type Value = json.RawMessage
 // Op is an operation of the contract.
 type Op string
 
-// The five operations.
+// The six operations.
 const (
 	OpPlan     Op = "plan"
 	OpEntries  Op = "entries"
 	OpFindings Op = "findings"
 	OpRank     Op = "rank"
 	OpPreset   Op = "preset"
+	OpMerge    Op = "merge"
 )
 
 // Ops are the operations in the order the contract names them.
-func Ops() []Op { return []Op{OpPlan, OpEntries, OpFindings, OpRank, OpPreset} }
+func Ops() []Op { return []Op{OpPlan, OpEntries, OpFindings, OpRank, OpPreset, OpMerge} }
 
 // Target is the kind of file a rule applies to.
 type Target string
@@ -417,6 +418,23 @@ type PresetFile struct {
 type PresetResponse struct {
 	Files []PresetFile `json:"files"`
 	Notes []string     `json:"notes,omitempty"`
+}
+
+// MergeRequest asks the plugin to merge the project's own file into the preset as shipped: Preset is the files
+// of place, Project the project's own file or files, none for an empty one.
+type MergeRequest struct {
+	ToolVersion string `json:"tool_version"`
+	Preset      []File `json:"preset"`
+	Project     []File `json:"project,omitempty"`
+}
+
+// MergeResponse is the merged files, sorted by path, each once. Merged false says the plugin has nothing to
+// merge, and carries no files. Notes are what a person reads of the merge: a value of the project's file that
+// weakens a rule is named in one.
+type MergeResponse struct {
+	Merged bool         `json:"merged"`
+	Files  []PresetFile `json:"files,omitempty"`
+	Notes  []string     `json:"notes,omitempty"`
 }
 
 // Request is the envelope of a call: the contract number, the features the engine has, the operation and its

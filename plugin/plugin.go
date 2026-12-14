@@ -14,7 +14,7 @@ package plugin
 
 import "github.com/birdtable/gragas-plugin-sdk/wire"
 
-// Plugin is the five operations of contract 2. An operation a plugin does not provide answers Unsupported;
+// Plugin is the six operations of contract 3. An operation a plugin does not provide answers Unsupported;
 // embed Unsupported and write the ones it does.
 type Plugin interface {
 	// Plan says what to run or read next, for a purpose and a target, given what has been gathered. It may
@@ -30,6 +30,8 @@ type Plugin interface {
 	Rank(wire.RankRequest) (wire.RankResponse, error)
 	// Preset writes the tool's file from entries. It may answer refused for an option it cannot write.
 	Preset(wire.PresetRequest) (wire.PresetResponse, error)
+	// Merge merges the project's own file into the preset as shipped, key by key; the SDK's merge does it.
+	Merge(wire.MergeRequest) (wire.MergeResponse, error)
 }
 
 // Unsupported is a Plugin that provides nothing: each operation answers unsupported. Embed it in a plugin, and
@@ -54,6 +56,11 @@ func (Unsupported) Findings(wire.FindingsRequest) (wire.FindingsResponse, error)
 // Rank answers unsupported.
 func (Unsupported) Rank(wire.RankRequest) (wire.RankResponse, error) {
 	return wire.RankResponse{}, Unsupportedf("this plugin does not provide rank")
+}
+
+// Merge answers unsupported.
+func (Unsupported) Merge(wire.MergeRequest) (wire.MergeResponse, error) {
+	return wire.MergeResponse{}, Unsupportedf("this plugin does not provide merge")
 }
 
 // Preset answers unsupported.

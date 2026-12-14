@@ -8,7 +8,7 @@
 
 The Go SDK that [gragas](https://github.com/birdtable/gragas) plugins are written with.
 
-A plugin is a WebAssembly module with a `plugin.yaml` manifest. It answers gragas's five operations (`plan`, `entries`, `findings`, `rank` and `preset`) for one tool, and gragas runs it with [wazero](https://wazero.io). This repository holds the SDK those plugins link, as one Go module, `github.com/birdtable/gragas-plugin-sdk`. The plugins that ship with gragas are in [gragas-plugins](https://github.com/birdtable/gragas-plugins).
+A plugin is a WebAssembly module with a `manifest.json` manifest. It answers gragas's six operations (`plan`, `entries`, `findings`, `rank`, `preset` and `merge`) for one tool, and gragas runs it with [wazero](https://wazero.io). This repository holds the SDK those plugins link, as one Go module, `github.com/birdtable/gragas-plugin-sdk`. The plugins that ship with gragas are in [gragas-plugins](https://github.com/birdtable/gragas-plugins).
 
 ## Use
 

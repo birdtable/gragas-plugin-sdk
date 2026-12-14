@@ -68,3 +68,10 @@ func (g guard) Preset(r wire.PresetRequest) (wire.PresetResponse, error) {
 	}
 	return g.Plugin.Preset(r)
 }
+
+func (g guard) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
+	if err := g.in(r.ToolVersion); err != nil {
+		return wire.MergeResponse{}, err
+	}
+	return g.Plugin.Merge(r)
+}

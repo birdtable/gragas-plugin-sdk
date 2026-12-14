@@ -11,13 +11,13 @@ import (
 
 func TestAgree(t *testing.T) {
 	for _, c := range []struct{ name, doc, want string }{
-		{"the same", `{"contract":2,"features":["cache-vars","off-entries","tool-baseline"]}`, ""},
-		{"the number off by one", `{"contract":1,"features":["cache-vars","off-entries","tool-baseline"]}`, "the SDK is written for 2, the pinned gragas speaks 1"},
-		{"a feature the SDK lacks", `{"contract":2,"features":["cache-vars","off-entries","streams","tool-baseline"]}`, "the SDK has [cache-vars, off-entries, tool-baseline], the pinned gragas has [cache-vars, off-entries, streams, tool-baseline]"},
-		{"a feature the gragas lacks", `{"contract":2,"features":[]}`, "the SDK has [cache-vars, off-entries, tool-baseline], the pinned gragas has []"},
-		{"no features key", `{"contract":2}`, "lacks"},
+		{"the same", `{"contract":3,"features":["cache-vars","off-entries","tool-baseline"]}`, ""},
+		{"the number off by one", `{"contract":1,"features":["cache-vars","off-entries","tool-baseline"]}`, "the SDK is written for 3, the pinned gragas speaks 1"},
+		{"a feature the SDK lacks", `{"contract":3,"features":["cache-vars","off-entries","streams","tool-baseline"]}`, "the SDK has [cache-vars, off-entries, tool-baseline], the pinned gragas has [cache-vars, off-entries, streams, tool-baseline]"},
+		{"a feature the gragas lacks", `{"contract":3,"features":[]}`, "the SDK has [cache-vars, off-entries, tool-baseline], the pinned gragas has []"},
+		{"no features key", `{"contract":3}`, "lacks"},
 		{"not a document", `x`, "not one this check reads"},
-		{"an unknown key", `{"contract":2,"features":["cache-vars","off-entries","tool-baseline"],"more":1}`, "not one this check reads"},
+		{"an unknown key", `{"contract":3,"features":["cache-vars","off-entries","tool-baseline"],"more":1}`, "not one this check reads"},
 	} {
 		err := contract.Agree([]byte(c.doc))
 		switch {
