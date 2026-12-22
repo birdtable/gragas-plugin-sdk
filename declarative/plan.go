@@ -51,6 +51,9 @@ func (p *Plugin) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 				// An empty config set is a fact about the project, not about the plugin: no steps, and that is all.
 				return wire.PlanResponse{Steps: []wire.Step{}, Final: true}, nil
 			}
+			if req.Config[0].Data == nil {
+				return wire.PlanResponse{}, plugin.Refusedf("/config/0/path", "%s was sent without its bytes, as a config of more than 1 MiB is, so the run is refused", req.Config[0].Path)
+			}
 			run.Argv = append(run.Argv, "{scratch}/"+req.Config[0].Path)
 		case w == string(model.PlaceOutput):
 			out := "out." + format

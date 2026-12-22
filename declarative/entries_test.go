@@ -3,6 +3,7 @@ package declarative_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -361,7 +362,7 @@ func planOf(t *testing.T, p *declarative.Plugin, f wire.For, target wire.Target,
 func TestThePlanIsOneRunOfTheAdaptersArgvInTheWiresWords(t *testing.T) {
 	t.Parallel()
 	p := newPlugin(t, "testdata/clean.yaml")
-	cfg := []wire.Config{{Path: "lint.cfg"}, {Path: "other.cfg"}}
+	cfg := []wire.Config{{Path: "lint.cfg", Data: &wire.Bytes{}}, {Path: "other.cfg"}}
 	got, err := planOf(t, p, wire.ForRun, "source", 0, cfg, "a.js", "src/b.js")
 	if err != nil || !got.Final || len(got.Steps) != 1 || got.Steps[0].Run == nil {
 		t.Fatalf("plan = %+v, %v", got, err)
@@ -428,6 +429,22 @@ func TestAnEmptyConfigSetIsAPlanOfNoStepsAndNotUnsupported(t *testing.T) {
 	}
 }
 
+// TestARunWhoseConfigCameWithoutItsBytesIsRefusedByName: the engine sends a config of more than 1 MiB without its bytes.
+// Risk: the plan names to the tool a file that nothing placed or read.
+func TestARunWhoseConfigCameWithoutItsBytesIsRefusedByName(t *testing.T) {
+	t.Parallel()
+	p := newPlugin(t, "testdata/clean.yaml")
+	_, err := planOf(t, p, wire.ForRun, "source", 0, []wire.Config{{Path: "lint.cfg"}}, "a.js")
+	var refused *wire.Error
+	if !errors.As(err, &refused) || refused.Code != wire.CodeRefused || !strings.Contains(refused.Message, "lint.cfg was sent without its bytes") {
+		t.Errorf("plan = %v, want a refusal that names lint.cfg", err)
+	}
+	empty := []wire.Config{{Path: "lint.cfg", Data: &wire.Bytes{}}}
+	if got, err := planOf(t, p, wire.ForRun, "source", 0, empty, "a.js"); err != nil || len(got.Steps) != 1 {
+		t.Errorf("an empty config: %+v, %v, want one run", got, err)
+	}
+}
+
 // TestAllFiveOperationsAnswerOnTheWireInTheOrderTheEngineDrivesThem: plan (config), entries from the printed config, plan
 // (run), findings from the collected file, rank of a pair, and preset, each by Serve on the wire's JSON, each an ok answer
 // whose body is the shape the contract names, none out of order.
@@ -443,7 +460,7 @@ func TestAllFiveOperationsAnswerOnTheWireInTheOrderTheEngineDrivesThem(t *testin
 		return strings.TrimSpace(out.String())
 	}
 	g := func(have string) string {
-		return `"tool_version":"2.3.0","config":[{"path":"lint.cfg"}],"scratch":"/tmp/s1","have":[` + have + `]`
+		return `"tool_version":"2.3.0","config":[{"path":"lint.cfg","data":{"text":""}}],"scratch":"/tmp/s1","have":[` + have + `]`
 	}
 	cfgPrinted, _ := json.Marshal(printedConfig)
 	issues, _ := json.Marshal(printedIssues)
