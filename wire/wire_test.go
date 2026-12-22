@@ -146,3 +146,26 @@ func TestAnAbsentValueIsNotANullValue(t *testing.T) {
 		t.Errorf("written as %s and %s", a, n)
 	}
 }
+
+// TestThePresetFilesAndRefusalListMembersAreCarried: the contract's features preset-files and refusal-list add
+// config_path to a request and refusals to an error. A type without the member drops it with no word said.
+func TestThePresetFilesAndRefusalListMembersAreCarried(t *testing.T) {
+	t.Parallel()
+	var req wire.PlanRequest
+	if err := json.Unmarshal([]byte(`{"config_path":"b.json"}`), &req); err != nil {
+		t.Fatal(err)
+	}
+	if req.ConfigPath != "b.json" {
+		t.Errorf("ConfigPath = %q, want b.json", req.ConfigPath)
+	}
+	e := wire.Error{Code: wire.CodeRefused, Message: "m", Path: "/entries/0",
+		Refusals: []wire.Refusal{{Path: "/entries/0", Message: "m"}}}
+	b, err := json.Marshal(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"code":"refused","message":"m","path":"/entries/0","refusals":[{"path":"/entries/0","message":"m"}]}`
+	if string(b) != want {
+		t.Errorf("written as %s, want %s", b, want)
+	}
+}
