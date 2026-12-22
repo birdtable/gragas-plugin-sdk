@@ -1,4 +1,6 @@
-package declarative
+// Package harness reads the manifest of the plugin of an agent harness. It is apart from package declarative, which a
+// tool plugin links, because the schema library it reads with costs every call that links it its initialisation.
+package harness
 
 import (
 	"bytes"
