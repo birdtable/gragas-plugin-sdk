@@ -25,7 +25,7 @@ permissions:
 jobs:
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
-    uses: birdtable/ci/.github/workflows/go-lib.yml@4fd87015dc8c24fac38f2cf29ba79f15dc496982 # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@main
     with:
       os-pr: ${{ github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]' }}
       macos: ${{ github.event_name == 'pull_request' && 'label' || 'always' }}
@@ -51,8 +51,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # A commit of birdtable/ci's main, which Dependabot moves on.
-      - uses: birdtable/ci/actions/verdict@4fd87015dc8c24fac38f2cf29ba79f15dc496982 # main
+      # An action is named by a full commit, here one of birdtable/ci's main. Only a called workflow is at main itself.
+      - uses: birdtable/ci/actions/verdict@8d904117d48a494267015dec96ef792ecc9946b6 # main, 2026-12-22
         with:
           needs: ${{ toJSON(needs) }}
           proof: true
