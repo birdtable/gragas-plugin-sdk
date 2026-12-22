@@ -86,6 +86,28 @@ func TestAV3JSONManifestValidatesAndAYAMLOrContract2OneIsRefused(t *testing.T) {
 	wantRefused(t, v, mutate(t, "go-vet.json", func(m map[string]any) { m["plugins"] = true }), "additional properties 'plugins' not allowed")
 }
 
+// TestAManifestMayNameTheConfigFilesItsToolRunsAsCode: code_configs, a list of file names alone, is taken, empty
+// too, and go-vet.json without it is read as before; a path, a repeated name and a string are each refused.
+func TestAManifestMayNameTheConfigFilesItsToolRunsAsCode(t *testing.T) {
+	t.Parallel()
+	v := manifestValidator(t)
+	named := func(names any) []byte {
+		return mutate(t, "go-vet.json", func(m map[string]any) { m["code_configs"] = names })
+	}
+	for name, doc := range map[string][]byte{
+		"left out": fixture(t, "go-vet.json"),
+		"empty":    named([]any{}),
+		"named":    named([]any{"lint.config.js", ".lintrc"}),
+	} {
+		if faults, err := v.Check(doc); err != nil || len(faults) != 0 {
+			t.Errorf("%s is refused: %v %v", name, faults, err)
+		}
+	}
+	wantRefused(t, v, named([]any{"sub/lint.config.js"}), "/code_configs/0")
+	wantRefused(t, v, named([]any{"lint.config.js", "lint.config.js"}), "/code_configs")
+	wantRefused(t, v, named("lint.config.js"), "/code_configs")
+}
+
 // TestDeliveryIsChosenByAProjectsFile: ast-grep's placed file is named by a key of the project's own config, a
 // pointer, and the form says whether it is a string or a list; a setting with both forms' keys is refused.
 func TestDeliveryIsChosenByAProjectsFile(t *testing.T) {

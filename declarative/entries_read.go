@@ -50,7 +50,7 @@ func (p *Plugin) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	}
 	where := ptr.Join("have", ptr.Index(at), "stdout")
 	if res.Exit == nil || *res.Exit != 0 {
-		return wire.EntriesResponse{}, plugin.Unreadablef(where, "the tool exited %s printing its config%s", exitOf(res), stderrOf(res))
+		return wire.EntriesResponse{}, plugin.Unreadablef(where, "the tool exited %s printing its config%s", exitOf(res), stderrOf(res, req.Scratch))
 	}
 	if res.Cut != nil && *res.Cut {
 		return wire.EntriesResponse{}, plugin.Unreadablef(where, "the tool's output was cut, so the config is not whole")
@@ -135,7 +135,9 @@ func exitOf(r *wire.Result) string {
 // (sarif, json or lines). The output is the first file the run collected where the adapter's argv names {output}, and
 // the run's stdout where it does not. A run whose exit code is none of the adapter's ran codes (or, where it names none,
 // is not 0), or one that printed a finding of an error key of the adapter's, is ran: false with the reason, and no
-// findings. Paths are cut of the scratch folder, and a finding's severity is the engine's through the adapter's levels.
+// findings. So is a run of a ran code that is not 0 from whose output no finding is read, whether there is none, the output is
+// not of the adapter's form or its file was never written: the reason holds the first line of stderr, else of stdout.
+// Paths are cut of the scratch folder, and a finding's severity is the engine's through the adapter's levels.
 func (p *Plugin) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
 	at, res := lastRun(req.Have)
 	if res == nil {
@@ -144,12 +146,17 @@ func (p *Plugin) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 	run := p.ad.Run
 	codes := run.Output.RanCodes
 	if res.Exit == nil || (len(codes) == 0 && *res.Exit != 0) || (len(codes) > 0 && !slices.Contains(codes, *res.Exit)) {
-		return wire.FindingsResponse{Ran: false, Why: fmt.Sprintf("the tool exited %s, which is none of the codes that mean it ran%s", exitOf(res), stderrOf(res)), Findings: []wire.Finding{}}, nil
+		return wire.FindingsResponse{Ran: false, Why: fmt.Sprintf("the tool exited %s, which is none of the codes that mean it ran%s", exitOf(res), stderrOf(res, req.Scratch)), Findings: []wire.Finding{}}, nil
 	}
 	where := ptr.Join("have", ptr.Index(at), "stdout")
 	body := res.Stdout.Raw()
+	// A code that is not 0 says the tool found something or failed: with nothing read, it failed.
+	failed := *res.Exit != 0
 	if slices.Contains(run.Argv, "{output}") {
 		if len(res.Files) == 0 {
+			if failed {
+				return noFinding(res, req.Scratch), nil
+			}
 			return wire.FindingsResponse{}, plugin.Unreadablef(ptr.Join("have", ptr.Index(at), "files"), "the run collected no output file")
 		}
 		body = res.Files[0].Data.Raw()
@@ -159,6 +166,9 @@ func (p *Plugin) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 		return wire.FindingsResponse{Ran: false, Why: "the tool's output was cut, so the findings are not whole", Findings: []wire.Finding{}}, nil
 	}
 	diags, err := ReadDiagnostics(run.Output, body)
+	if failed && (err != nil || len(diags) == 0) {
+		return noFinding(res, req.Scratch), nil
+	}
 	if err != nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef(where, "%v", err)
 	}
