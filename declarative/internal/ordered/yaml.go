@@ -23,6 +23,12 @@ var (
 	reTime  = regexp.MustCompile(`^(?:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|[0-9][0-9][0-9][0-9]-[0-9][0-9]?-[0-9][0-9]?(?:[Tt]|[ \t]+)[0-9][0-9]?:[0-9][0-9]:[0-9][0-9](?:\.[0-9]*)?(?:[ \t]*(?:Z|[-+][0-9][0-9]?(?::[0-9][0-9])?))?)$`)
 )
 
+// couldBeTyped is false where no pattern of resolve or resolve12 can match s, by its first byte: most scalars are
+// words, and a regular expression is dear where a plugin's module is interpreted.
+func couldBeTyped(s string) bool {
+	return s == "" || strings.IndexByte("~+-.0123456789nNyYtTfFoO", s[0]) >= 0
+}
+
 // maxDepth bounds nesting and alias chains, so a cycle fails cleanly.
 const maxDepth = 200
 
@@ -257,6 +263,9 @@ func tagged(n *yaml.Node) (any, error) {
 }
 
 func resolve(s string, line int) (any, error) {
+	if !couldBeTyped(s) {
+		return s, nil
+	}
 	switch {
 	case reNull.MatchString(s):
 		return nil, nil

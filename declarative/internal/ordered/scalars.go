@@ -157,6 +157,9 @@ func sourceLines(s string) [][]rune {
 
 // resolve12 is a plain scalar's value by the YAML 1.2 core schema.
 func resolve12(s string) any {
+	if !couldBeTyped(s) {
+		return s
+	}
 	switch {
 	case reNull.MatchString(s):
 		return nil

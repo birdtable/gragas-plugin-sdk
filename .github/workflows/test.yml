@@ -40,7 +40,6 @@ jobs:
         ["github.com/birdtable/gragas-plugin-sdk/contract/cmd/agree",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/model",
-        "github.com/birdtable/gragas-plugin-sdk/declarative/internal/ordered",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/port",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/rendered",
         "github.com/birdtable/gragas-plugin-sdk/sample",
