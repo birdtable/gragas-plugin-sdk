@@ -159,7 +159,7 @@ func TestThePresetFilesAndRefusalListMembersAreCarried(t *testing.T) {
 		t.Errorf("ConfigPath = %q, want b.json", req.ConfigPath)
 	}
 	e := wire.Error{Code: wire.CodeRefused, Message: "m", Path: "/entries/0",
-		Refusals: []wire.Refusal{{Path: "/entries/0", Message: "m"}}}
+		Refusals: &[]wire.Refusal{{Path: "/entries/0", Message: "m"}}}
 	b, err := json.Marshal(e)
 	if err != nil {
 		t.Fatal(err)

@@ -140,8 +140,9 @@ type Error struct {
 	Message string `json:"message"`
 	Path    string `json:"path,omitempty"`
 	// Refusals is every refusal of a preset, the first of them the one Message and Path name. Only with
-	// CodeRefused, of the preset op, and only to an engine whose request has the feature refusal-list.
-	Refusals []Refusal `json:"refusals,omitempty"`
+	// CodeRefused, of the preset op, and only to an engine whose request has the feature refusal-list. A pointer,
+	// so that two errors stay comparable.
+	Refusals *[]Refusal `json:"refusals,omitempty"`
 }
 
 // Refusal is one item of Error.Refusals.
