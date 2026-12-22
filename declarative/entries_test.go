@@ -362,7 +362,7 @@ func planOf(t *testing.T, p *declarative.Plugin, f wire.For, target wire.Target,
 func TestThePlanIsOneRunOfTheAdaptersArgvInTheWiresWords(t *testing.T) {
 	t.Parallel()
 	p := newPlugin(t, "testdata/clean.yaml")
-	cfg := []wire.Config{{Path: "lint.cfg", Data: &wire.Bytes{}}, {Path: "other.cfg"}}
+	cfg := []wire.Config{{Path: "lint.cfg", Data: &wire.Bytes{}}, {Path: "other.cfg", Data: &wire.Bytes{}}}
 	got, err := planOf(t, p, wire.ForRun, "source", 0, cfg, "a.js", "src/b.js")
 	if err != nil || !got.Final || len(got.Steps) != 1 || got.Steps[0].Run == nil {
 		t.Fatalf("plan = %+v, %v", got, err)
@@ -438,6 +438,20 @@ func TestARunWhoseConfigCameWithoutItsBytesIsRefusedByName(t *testing.T) {
 	var refused *wire.Error
 	if !errors.As(err, &refused) || refused.Code != wire.CodeRefused || !strings.Contains(refused.Message, "lint.cfg was sent without its bytes") {
 		t.Errorf("plan = %v, want a refusal that names lint.cfg", err)
+	}
+	// A file the argv does not name is one the tool may find by itself: any of the set, at its own index.
+	unnamed := withVariant(t, `argv: [run, --config, "{config}", `, `argv: [run, `)
+	for name, c := range map[string]struct {
+		p   *declarative.Plugin
+		cfg []wire.Config
+		at  string
+	}{
+		"an argv that names no config": {unnamed, []wire.Config{{Path: "lint.cfg"}}, "/config/0/path"},
+		"a second file":                {p, []wire.Config{{Path: "lint.cfg", Data: &wire.Bytes{}}, {Path: "other.cfg"}}, "/config/1/path"},
+	} {
+		if _, err := planOf(t, c.p, wire.ForRun, "source", 0, c.cfg, "a.js"); !errors.As(err, &refused) || refused.Code != wire.CodeRefused || refused.Path != c.at {
+			t.Errorf("%s: %v, want a refusal at %s", name, err, c.at)
+		}
 	}
 	empty := []wire.Config{{Path: "lint.cfg", Data: &wire.Bytes{}}}
 	if got, err := planOf(t, p, wire.ForRun, "source", 0, empty, "a.js"); err != nil || len(got.Steps) != 1 {
