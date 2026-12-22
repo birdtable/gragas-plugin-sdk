@@ -50,7 +50,7 @@ func (p *Plugin) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	}
 	where := ptr.Join("have", ptr.Index(at), "stdout")
 	if res.Exit == nil || *res.Exit != 0 {
-		return wire.EntriesResponse{}, plugin.Unreadablef(where, "the tool exited %s printing its config%s", exitOf(res), stderrOf(res))
+		return wire.EntriesResponse{}, plugin.Unreadablef(where, "the tool exited %s printing its config%s", exitOf(res), stderrOf(res, req.Scratch))
 	}
 	if res.Cut != nil && *res.Cut {
 		return wire.EntriesResponse{}, plugin.Unreadablef(where, "the tool's output was cut, so the config is not whole")
@@ -146,7 +146,7 @@ func (p *Plugin) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 	run := p.ad.Run
 	codes := run.Output.RanCodes
 	if res.Exit == nil || (len(codes) == 0 && *res.Exit != 0) || (len(codes) > 0 && !slices.Contains(codes, *res.Exit)) {
-		return wire.FindingsResponse{Ran: false, Why: fmt.Sprintf("the tool exited %s, which is none of the codes that mean it ran%s", exitOf(res), stderrOf(res)), Findings: []wire.Finding{}}, nil
+		return wire.FindingsResponse{Ran: false, Why: fmt.Sprintf("the tool exited %s, which is none of the codes that mean it ran%s", exitOf(res), stderrOf(res, req.Scratch)), Findings: []wire.Finding{}}, nil
 	}
 	where := ptr.Join("have", ptr.Index(at), "stdout")
 	body := res.Stdout.Raw()

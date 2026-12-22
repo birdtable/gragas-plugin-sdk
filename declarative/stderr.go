@@ -18,14 +18,14 @@ const (
 
 // stderrOf is the first lines of what a run wrote to stderr, to follow the words that say how it ended: a colon,
 // then each line that holds something on a line of its own, its control and format characters removed, its tabs
-// spaces and its bytes that are no UTF-8 a "?". Empty when the run wrote nothing to show.
-func stderrOf(r *wire.Result) string {
+// spaces and its bytes that are no UTF-8 a "?", cut of the scratch folder. Empty when the run wrote nothing to show.
+func stderrOf(r *wire.Result, dir string) string {
 	if r.Stderr == nil {
 		return ""
 	}
 	var out strings.Builder
 	kept := 0
-	for line := range strings.SplitSeq(strings.ToValidUTF8(string(r.Stderr.Raw()), "?"), "\n") {
+	for line := range strings.SplitSeq(scratch.Text(strings.ToValidUTF8(string(r.Stderr.Raw()), "?"), dir), "\n") {
 		if line = shownLine(line); line == "" {
 			continue
 		}

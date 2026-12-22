@@ -9,6 +9,26 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
+// TestAFailedRunsStderrIsCutOfTheScratchFolder: the lines a failed run's message carries name a file under the scratch
+// folder by its path in it, for entries and for findings.
+// Risk: a message holds a folder of one machine and one run, and two runs of the same fault read as different.
+func TestAFailedRunsStderrIsCutOfTheScratchFolder(t *testing.T) {
+	t.Parallel()
+	p := newPlugin(t, "testdata/clean.yaml")
+	r := runResult(13, "")
+	r.Stderr = &wire.Bytes{Data: []byte("cannot read /tmp/s1/src/a.js\n")}
+	const want = "; its stderr began:\ncannot read src/a.js"
+	_, err := p.Entries(wire.EntriesRequest{Gathered: wire.Gathered{ToolVersion: "2.3.0", Scratch: "/tmp/s1", Config: []wire.Config{}, Have: []wire.Result{r}}, Target: "source"})
+	var we *wire.Error
+	if !errors.As(err, &we) || !strings.HasSuffix(we.Message, want) {
+		t.Errorf("entries: %v, want it to end %q", err, want)
+	}
+	found, err := findingsOf(t, p, "/tmp/s1", r)
+	if err != nil || found.Ran || !strings.HasSuffix(found.Why, want) {
+		t.Errorf("findings: %+v, %v, want it to end %q", found, err, want)
+	}
+}
+
 // TestAFailedRunSaysItsStderr: a run that failed is answered with its exit code and the first lines of its stderr,
 // one line each, with no control character, each line and their number held, by entries and by findings; one that
 // wrote nothing is answered with the code alone.
