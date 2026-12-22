@@ -272,7 +272,8 @@ type AdapterOutput struct {
 	// RanCodes are the exit codes that mean the tool ran, for example 0 for no
 	// findings and 1 for findings. Decides: whether a side of a proof run is
 	// counted; a code outside the list refuses the batch. Empty names none, and
-	// a non-zero code with nothing readable is refused.
+	// a non-zero code with nothing readable is refused. A listed code other than 0
+	// needs a finding too: with none read from the output, the tool did not run.
 	RanCodes []int `json:"ran_codes,omitempty"`
 	// ErrorKeys are the keys the tool gives its own failures (a parse, a type
 	// check, a config). Decides: a finding of one on either side of a proof

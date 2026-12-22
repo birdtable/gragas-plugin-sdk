@@ -1,6 +1,7 @@
 package declarative
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/model"
@@ -38,6 +39,12 @@ func (p *Plugin) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 	}
 	if req.Round != 0 {
 		return wire.PlanResponse{}, plugin.Unsupportedf("the plan is one round, and round %d was asked", req.Round)
+	}
+	// The whole set, whether the argv names a file of it or not: a tool finds some of them by itself.
+	for i, c := range req.Config {
+		if c.Data == nil {
+			return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s was sent without its bytes, as a config of more than 1 MiB is, so the plan is refused", c.Path)
+		}
 	}
 	run := wire.Run{Program: p.ad.Tool, Argv: []string{}}
 	for _, w := range argv {

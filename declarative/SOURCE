@@ -82,3 +82,4 @@ The declarative package has no go.mod of its own: it is one module with the rest
        generate.go: toolDoc gains docs; add keeps each entry's document by its key (topClash applies); generateTool writes the one file through renderDocuments, the mark line and then each document, opened by ---, in key order.
        documents.go is new: splitDocuments (a --- line opens a document; text after the ---, and a ... line, are refused), readDocumentEntries, planDocuments (round 0 reads the file, round 1 is final; a file given or read that no entry can be read from is refused in round 0 and unreadable in round 1) and entriesFromDocuments;
        rounds.go's planFiles and entriesFromFiles hand a Documents read to them. documents_test.go is new.
+ 14. Words only: internal/model/adapter.go: the comment on RanCodes says that a code other than 0 needs a finding, as entries_read.go's Findings holds it.
