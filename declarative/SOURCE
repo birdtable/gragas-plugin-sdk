@@ -52,6 +52,7 @@ The edits, all of them (each one is kept by a re-sync; a re-sync that loses one 
        override.go: sameEntries compares OptionsTop (Placement is compared whole, so it holds options_top already).
        options_top_test.go is new: its rows.
        Not made here: options_top in format-v3's adapter schema (gragas's host/assets/format/schema/v3/adapter.schema.json), which the adapter files' schema check needs before an adapter names it.
+ 12. The SDK only: internal/ordered/yaml.go gains couldBeTyped, which resolve and, in scalars.go, resolve12 ask before their patterns; untyped_test.go is new.
 
 Stays in gragas until the plugins repository's gate holds the schema check, because it needs a real schema refusal; the stub's "valid" must pass nothing that asserted one:
   TestADocumentTheSchemaRefusesIsRefusedAtItsYAMLLine  (link_test.go: plants a problem in the fake world and reads the refusal at its YAML line,

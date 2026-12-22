@@ -1,4 +1,4 @@
-package declarative_test
+package harness_test
 
 import (
 	"errors"
@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas-plugin-sdk/declarative"
+	"github.com/birdtable/gragas-plugin-sdk/declarative/harness"
 )
 
 // The harness kind: a fixture harness that names no real one. The rows hold what contract 3 lets a harness manifest say (a folder,
@@ -44,9 +44,9 @@ func edited(t *testing.T, pairs ...string) []byte {
 	return []byte(s)
 }
 
-func readFixture(t *testing.T, pairs ...string) declarative.Harness {
+func readFixture(t *testing.T, pairs ...string) harness.Harness {
 	t.Helper()
-	h, err := declarative.ReadHarness(edited(t, pairs...))
+	h, err := harness.ReadHarness(edited(t, pairs...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestAHookLineRefusesAQueryThatIsNotOneWord(t *testing.T) {
 	t.Parallel()
 	h := readFixture(t)
 	for _, q := range []string{"", "a b", "a;b", `a"b`, "{file}", "$(x)", "a\nb"} {
-		if _, err := h.Harness.Hook.Line(q); !errors.Is(err, declarative.ErrHarness) {
+		if _, err := h.Harness.Hook.Line(q); !errors.Is(err, harness.ErrHarness) {
 			t.Errorf("query %q: err %v", q, err)
 		}
 	}
@@ -121,8 +121,8 @@ func TestAManifestWithNoFolderIsRefused(t *testing.T) {
 		"absent": edited(t, `"folder": ".fixture/rules",`, ""),
 		"empty":  edited(t, `".fixture/rules"`, `""`),
 	} {
-		_, err := declarative.ReadHarness(m)
-		if !errors.Is(err, declarative.ErrHarness) || !strings.Contains(err.Error(), "folder") {
+		_, err := harness.ReadHarness(m)
+		if !errors.Is(err, harness.ErrHarness) || !strings.Contains(err.Error(), "folder") {
 			t.Errorf("%s: err %v", name, err)
 		}
 	}
@@ -136,7 +136,7 @@ func TestAFolderThatCouldReachOrRunCodeIsRefused(t *testing.T) {
 	bad := []string{"/abs", "..", "a/../b", ".", "a//b", "a/", ".git", ".GIT", "x/.Git/y", ".git.", ".github", ".GitHub", ".gragas", ".husky", ".githooks", ".GitHooks",
 		"a/b.", "...", "a b", "a\\b", "a​", "a\nb"}
 	for _, f := range bad {
-		if _, err := declarative.ReadHarness(edited(t, `".fixture/rules"`, quoted(f))); !errors.Is(err, declarative.ErrHarness) {
+		if _, err := harness.ReadHarness(edited(t, `".fixture/rules"`, quoted(f))); !errors.Is(err, harness.ErrHarness) {
 			t.Errorf("folder %q: err %v", f, err)
 		}
 	}
@@ -157,7 +157,7 @@ func quoted(s string) string {
 func TestTheIndexIsNeverConfig(t *testing.T) {
 	t.Parallel()
 	for _, i := range []string{"config", "Config", "CONFIG", "a/b", "", ".x", "x."} {
-		if _, err := declarative.ReadHarness(edited(t, `"INDEX.md"`, quoted(i))); !errors.Is(err, declarative.ErrHarness) {
+		if _, err := harness.ReadHarness(edited(t, `"INDEX.md"`, quoted(i))); !errors.Is(err, harness.ErrHarness) {
 			t.Errorf("index %q: err %v", i, err)
 		}
 	}
@@ -179,7 +179,7 @@ func TestAPatternFieldHoldsTheFormItNames(t *testing.T) {
 		"empty field":          edited(t, `"globs"`, `""`),
 		"no form":              edited(t, `, "form": "list"`, ""),
 	} {
-		if _, err := declarative.ReadHarness(m); !errors.Is(err, declarative.ErrHarness) {
+		if _, err := harness.ReadHarness(m); !errors.Is(err, harness.ErrHarness) {
 			t.Errorf("%s: err %v", name, err)
 		}
 	}
@@ -193,11 +193,11 @@ func TestPatternsRefusesWhatWouldReadBackWrong(t *testing.T) {
 	list := readFixture(t).Harness.FilePattern
 	str := readFixture(t, `"form": "list"`, `"form": "string", "separator": ","`).Harness.FilePattern
 	for _, ps := range [][]string{nil, {}, {""}, {"a", "b\nc"}, {"a\x00"}} {
-		if _, err := list.Patterns(ps); !errors.Is(err, declarative.ErrHarness) {
+		if _, err := list.Patterns(ps); !errors.Is(err, harness.ErrHarness) {
 			t.Errorf("list %q: err %v", ps, err)
 		}
 	}
-	if _, err := str.Patterns([]string{"src/{a,b}.go"}); !errors.Is(err, declarative.ErrHarness) {
+	if _, err := str.Patterns([]string{"src/{a,b}.go"}); !errors.Is(err, harness.ErrHarness) {
 		t.Errorf("a pattern with the separator: err %v", err)
 	}
 	if got, err := list.Patterns([]string{"src/{a,b}.go"}); err != nil || got != "globs:\n  - \"src/{a,b}.go\"\n" {
@@ -224,7 +224,7 @@ func TestTheHookIsHeldToTheWordsOfTheContract(t *testing.T) {
 		"an absolute file":    edited(t, `".fixture/settings.json"`, `"/etc/x"`),
 		"no argv":             edited(t, `, "argv": ["gragas", "query", "{query}", "{file}"]`, ""),
 	} {
-		if _, err := declarative.ReadHarness(m); !errors.Is(err, declarative.ErrHarness) {
+		if _, err := harness.ReadHarness(m); !errors.Is(err, harness.ErrHarness) {
 			t.Errorf("%s: err %v", name, err)
 		}
 	}
@@ -253,7 +253,7 @@ func TestAHarnessManifestIsHeldToContractThree(t *testing.T) {
   "wasm": "`+fixtureWasm+`"`, ""),
 		"an array": []byte(`[]`),
 	} {
-		if _, err := declarative.ReadHarness(m); !errors.Is(err, declarative.ErrHarness) {
+		if _, err := harness.ReadHarness(m); !errors.Is(err, harness.ErrHarness) {
 			t.Errorf("%s: err %v", name, err)
 		}
 	}

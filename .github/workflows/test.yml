@@ -27,6 +27,8 @@ jobs:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     uses: birdtable/ci/.github/workflows/go-lib.yml@main
     with:
+      # The next release breaks the API on purpose. This input goes out once v0.12.0 is released.
+      api-next: v0.12.0
       os-pr: ${{ github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]' }}
       macos: ${{ github.event_name == 'pull_request' && 'label' || 'always' }}
       os-label: '["macos-latest"]'
@@ -40,7 +42,6 @@ jobs:
         ["github.com/birdtable/gragas-plugin-sdk/contract/cmd/agree",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/model",
-        "github.com/birdtable/gragas-plugin-sdk/declarative/internal/ordered",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/port",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/rendered",
         "github.com/birdtable/gragas-plugin-sdk/sample",
