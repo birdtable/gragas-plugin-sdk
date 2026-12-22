@@ -20,11 +20,18 @@ vars:
     sh: sh gate/read-pins.sh GITLEAKS_PIN
   GRAGAS_PIN:
     sh: sh gate/read-pins.sh GRAGAS_PIN
+  HATCH_PIN:
+    sh: sh gate/read-pins.sh HATCH_PIN
   TASK_PIN:
     sh: sh gate/read-pins.sh TASK_PIN
   # Every member's Go command is made here: GO for go itself, GO_RUN for a pinned tool.
   GO: env GOTOOLCHAIN={{.GO_PIN}} go
   GO_RUN: env GOTOOLCHAIN={{.GO_PIN}} GOFLAGS=-mod=mod GOWORK=off GOPRIVATE=github.com/birdtable go run
+  # The pinned hatch. TOOLS_FETCH is how a member fetches a release program: hatch tools reads this repository's
+  # tools.yaml rows, holds the archive and the program to their sha256 pins before it opens or places either, and
+  # leaves one already in .tools/bin at its sum.
+  HATCH: '{{.GO_RUN}} github.com/birdtable/hatch/cmd/hatch@{{.HATCH_PIN}}'
+  TOOLS_FETCH: '{{.HATCH}} tools fetch -C . --pins tools.yaml --bin .tools/bin --platform {{OS}}/{{ARCH}}'
   # The folder the secret members read; secrets-plants gives its own.
   SECRETS_DIR: "."
 
@@ -39,7 +46,7 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, no-replace, go-tests, secrets, secrets-staged, secrets-plants, contract, contract-plants, go-env, env-plants, workflows]
+    deps: [pins, no-python, no-replace, go-tests, secrets, secrets-staged, secrets-plants, contract, contract-plants, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants]
 
   landing:
     desc: The lander's check on the merged tree (the push tier, run in an allowlisted environment)
@@ -97,9 +104,23 @@ tasks:
         silent: true
 
   pins:
-    desc: gate/pins.conf is comments, blanks and the four pins (Go, the runner, gitleaks, gragas), each once in its form, and no other line
+    desc: gate/pins.conf is comments, blanks and the five pins (Go, the runner, gitleaks, hatch, gragas), each once in its form, and no other line; HATCH_PIN as a tag or a short commit is red (gate/pins-plants.sh)
     cmds:
       - cmd: sh gate/read-pins.sh
+        silent: true
+      - cmd: sh gate/pins-plants.sh
+        silent: true
+
+  gitleaks-pair:
+    desc: gate/pins.conf's GITLEAKS_PIN and tools/gitleaks.mod are one gitleaks version, tools/gitleaks.sum holds it, and tools/gitleaks.mod holds no replace (gate/gitleaks-pair.sh) - hatch leak builds the gitleaks of the base ref's tools/gitleaks.mod
+    cmds:
+      - cmd: sh gate/gitleaks-pair.sh
+        silent: true
+
+  gitleaks-pair-plants:
+    desc: The pair is green; a pin that moved alone, a mod that moved alone, a mod with no gitleaks, a sum without the version, a replace and a missing mod are each red with their own line (gate/gitleaks-pair-plants.sh)
+    cmds:
+      - cmd: sh gate/gitleaks-pair-plants.sh
         silent: true
 
   no-python:
@@ -167,12 +188,12 @@ tasks:
   # As gragas's workflows member: actionlint with its shellcheck and pyflakes passes off, then zizmor
   # offline. actionlint is a Go tool, pinned in tools/actionlint.mod with its tools/actionlint.sum and
   # run by go tool, as go-proc runs it; GOFLAGS=-mod=readonly over the hooks' -mod=mod, so the sum is
-  # held, never rewritten. zizmor is fetched first into .tools/bin by the pinned gragas-dev, from
+  # held, never rewritten. zizmor is fetched first into .tools/bin by the pinned hatch, from
   # tools.yaml's row, by the sha256 of the archive and of the program; one already there at its sum is left.
   workflows:
     desc: The pinned actionlint by go tool (tools/actionlint.mod), then the pinned zizmor with no network (-o), over .github/workflows; zizmor is fetched into .tools/bin from tools.yaml by its sha256 first
     cmds:
-      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} fetch zizmor -C . --platform {{OS}}/{{ARCH}}'
+      - cmd: '{{.TOOLS_FETCH}} zizmor'
         timeout: 10m
       - cmd: env GOTOOLCHAIN={{.GO_PIN}} GOWORK=off GOFLAGS=-mod=readonly go tool -modfile=tools/actionlint.mod actionlint -shellcheck= -pyflakes=
         timeout: 10m
@@ -209,7 +230,7 @@ tasks:
   # By hand, as gragas's scan-names is: no tier runs it, because the hashed list is private and
   # a machine without GRAGAS_NAMES_HASHES must not fail a push for it. Run it before you ask for review.
   names:
-    desc: The hashed-names scan (GRAGAS_NAMES_HASHES) over every tracked file and path, the branch and each commit past origin/main, by the pinned gragas
+    desc: The hashed-names scan (GRAGAS_NAMES_HASHES) over every tracked file and path, the branch and each commit past origin/main, by the pinned hatch, with each commit's addresses held to GitHub's no-reply ones
     cmds:
-      - cmd: '{{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas-dev@{{.GRAGAS_PIN}} scan names -C .'
+      - cmd: '{{.HATCH}} names --list "$GRAGAS_NAMES_HASHES" --tree --branch --base origin/main --addresses "(?:[0-9]+\+)?[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?@users\.noreply\.github\.com|noreply@github\.com" --dir "{{.ROOT_DIR}}"'
         timeout: 10m
