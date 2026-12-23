@@ -31,9 +31,9 @@ var (
 // quotes and not as a literal or folded block: the only kind a loader resolves
 // to something other than its text. Tag is "!" for a scalar written with the
 // non-specific tag, and empty for the rest. ParseStrict refuses every other
-// explicit tag, so Scalars never gives one; it reads a "! yes" as it reads a
-// "yes", because the parser it stands on drops that tag from the node, and
-// Scalars finds it in the source.
+// explicit tag, so ParseStrictScalars never gives one; it reads a "! yes" as it
+// reads a "yes", because the parser it stands on drops that tag from the node,
+// and ParseStrictScalars finds it in the source.
 //
 // Read11 is the value ParseStrict reads, by the YAML 1.1 tables: nil, bool,
 // int64, float64, Timestamp or string. Read12 is the value of the YAML 1.2
@@ -53,26 +53,33 @@ type Scalar struct {
 	Read12 any
 }
 
-// Scalars is every scalar of the one document in data, keys and values, in the
-// order the document writes them, each with its two readings. It refuses with
-// ParseStrict's error whatever ParseStrict refuses, so one gate decides what a
-// caller sees: no alias, anchor, merge key, explicit tag, repeated key,
-// non-string key or second document ever reaches it. An empty document has no
-// scalars.
-func Scalars(data []byte) ([]Scalar, error) {
-	v, err := ParseStrict(data)
-	if v == nil || err != nil {
-		return nil, err
-	}
+// ParseStrictScalars is, from one decode of data, ParseStrict's value and every
+// scalar of the one document, keys and values, in the order the document writes
+// them, each with its two readings. It refuses with ParseStrict's error whatever
+// ParseStrict refuses, so one gate decides what a caller sees: no alias, anchor,
+// merge key, explicit tag, repeated key, non-string key or second document ever
+// reaches it. The scalars are nil where the value is, as for an empty document,
+// and both are nil beside an error.
+func ParseStrictScalars(data []byte) (any, []Scalar, error) {
 	n, err := decodeOne(data)
 	if n == nil || err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if err := plain(n, 0); err != nil {
+		return nil, nil, err
+	}
+	v, err := (&converter{}).convert(n, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	if v == nil {
+		return nil, nil, nil
 	}
 	w := scalarWalk{lines: sourceLines(string(data))}
 	if err := w.walk(n, false); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return w.out, nil
+	return v, w.out, nil
 }
 
 // scalarWalk collects the scalars below a node; lines is the source, by line.

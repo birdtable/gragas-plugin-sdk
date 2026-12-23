@@ -140,15 +140,15 @@ func configDocument(format model.ConfigFormat, out []byte) (any, error) {
 	case model.ConfigJSON:
 		return jsonDocument(out)
 	case model.ConfigYAML:
-		v, err := document(out)
+		// One decode gives the value and the scalars apart judges: a second read of the same text costs what the first did.
+		v, scalars, err := ordered.ParseStrictScalars(out)
 		if err != nil {
-			return nil, err
-		}
-		s, ok, err := apart(out)
-		switch {
-		case err != nil:
 			return nil, printed("%v", err)
-		case ok:
+		}
+		if v == nil {
+			return nil, printed("it printed no document")
+		}
+		if s, ok := apart(scalars); ok {
 			return nil, printed("line %d holds the value %q, which YAML 1.1 and YAML 1.2 read as different values, and which of them the tool read is not known: nothing in it is compared", s.Line, s.Text)
 		}
 		return v, nil
@@ -254,7 +254,7 @@ func memberOrder(x canon.Object, hint *ordered.Map) []string {
 	return keys
 }
 
-// apart is the first scalar of the YAML text out, key or value, that YAML
+// apart is the first of a YAML document's scalars, key or value, that YAML
 // 1.1 and YAML 1.2's core schema read as different values, and whether there
 // is one. It judges the node
 // tree the one YAML owner reads, never the text: each scalar's reading under
@@ -264,17 +264,13 @@ func memberOrder(x canon.Object, hint *ordered.Map) []string {
 // judged apart too: YAML 1.1's own tables read it as a boolean, where the
 // reader's tables, as most 1.1 readers', read it as text, so which a tool
 // read is not known either.
-func apart(out []byte) (ordered.Scalar, bool, error) {
-	scalars, err := ordered.Scalars(out)
-	if err != nil {
-		return ordered.Scalar{}, false, err
-	}
+func apart(scalars []ordered.Scalar) (ordered.Scalar, bool) {
 	for _, s := range scalars {
 		if stable(s.Read11) != stable(s.Read12) || s.Plain && s.Tag == "" && slices.Contains([]string{"y", "Y", "n", "N"}, s.Text) {
-			return s, true, nil
+			return s, true
 		}
 	}
-	return ordered.Scalar{}, false, nil
+	return ordered.Scalar{}, false
 }
 
 // member is one entry as printed: its key and its whole value.
