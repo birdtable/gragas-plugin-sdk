@@ -19,6 +19,7 @@ import (
 const (
 	maxRequest  = 32 << 20
 	maxResponse = 16 << 20
+	maxEntries  = 100000
 )
 
 // versionForm is the form of a tool version on the wire: major, minor and patch, as numbers.
@@ -312,10 +313,13 @@ func checkMerge(r *wire.MergeRequest, body json.RawMessage) *wire.Error {
 	if e := missing(body, "", "tool_version", "preset"); e != nil {
 		return e
 	}
-	if len(r.Preset) == 0 || len(r.Preset) > 16 || len(r.Project) > 16 {
-		return bug("/preset", "a merge is asked for 1 to 16 preset files and at most 16 project files")
+	if len(r.Preset) > 16 || len(r.Project) > 16 {
+		return bug("/preset", "a merge is asked for at most 16 preset files and 16 project files")
 	}
-	return checkVersion(r.ToolVersion)
+	if e := checkVersion(r.ToolVersion); e != nil {
+		return e
+	}
+	return checkPresetEntries(r.Entries, body)
 }
 
 func finishMerge(_ *wire.MergeRequest, r *wire.MergeResponse) *wire.Error {
@@ -357,6 +361,14 @@ func checkPreset(r *wire.PresetRequest, body json.RawMessage) *wire.Error {
 	if e := checkVersion(r.ToolVersion); e != nil {
 		return e
 	}
+	return checkPresetEntries(r.Entries, body)
+}
+
+// checkPresetEntries holds the entries of a preset or a merge request to their shape.
+func checkPresetEntries(entries []wire.PresetEntry, body json.RawMessage) *wire.Error {
+	if len(entries) > maxEntries {
+		return bug("/entries", "a request holds at most %d entries", maxEntries)
+	}
 	var raws struct {
 		Entries []json.RawMessage `json:"entries"`
 	}
@@ -368,7 +380,7 @@ func checkPreset(r *wire.PresetRequest, body json.RawMessage) *wire.Error {
 			return e
 		}
 	}
-	for i, en := range r.Entries {
+	for i, en := range entries {
 		if len(en.Rules) == 0 {
 			return bug(fmt.Sprintf("/entries/%d/rules", i), "an entry names no rule")
 		}

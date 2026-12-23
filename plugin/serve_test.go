@@ -720,3 +720,23 @@ func TestTheMergeAnswerIsHeldToTheContract(t *testing.T) {
 		t.Errorf("a merge with no preset: answered %s, want a bug", out)
 	}
 }
+
+// TestTheMergeRequestTakesEntries: a tool that extends is asked with no preset file, and an entry of a merge is
+// held to the shape of a preset's. Planted failure: a preset file still asked for, or the entries not checked.
+func TestTheMergeRequestTakesEntries(t *testing.T) {
+	t.Parallel()
+	answer := merging{answer: wire.MergeResponse{}}
+	for _, c := range []struct {
+		name, entries string
+		bug           bool
+	}{
+		{"no preset file, one entry", `[{"key":"k","target":"source","trial":false,"rules":["a.1"]}]`, false},
+		{"an entry with no trial", `[{"key":"k","target":"source","rules":["a.1"]}]`, true},
+		{"an entry with no rule", `[{"key":"k","target":"source","trial":false,"rules":[]}]`, true},
+	} {
+		out, _, e := call(t, answer, req("merge", `{"tool_version":"1.2.3","preset":[],"entries":`+c.entries+`}`))
+		if c.bug != (e != nil && e.Code == wire.CodeBug) || (!c.bug && e != nil) {
+			t.Errorf("%s: answered %s (%v)", c.name, out, e)
+		}
+	}
+}

@@ -439,6 +439,9 @@ type MergeRequest struct {
 	ToolVersion string `json:"tool_version"`
 	Preset      []File `json:"preset"`
 	Project     []File `json:"project,omitempty"`
+	// Entries is entries the project's own values complete, written into the merged file as preset writes one. Each
+	// takes the place of the preset's entry of its key. One the plugin cannot write is refused, with its path.
+	Entries []PresetEntry `json:"entries,omitempty"`
 }
 
 // MergeResponse is the merged files, sorted by path, each once. Merged false says the plugin has nothing to
