@@ -32,7 +32,13 @@ func mergeable(path string) bool { return strings.HasSuffix(path, ".json") }
 // as shipped. A path the project holds that the preset does not is merged into an empty object, so the project's
 // own lines are written as the preset would write them. A preset with no JSON file has nothing to merge, and
 // Merged says false.
+//
+// It writes no entry: a request with entries is refused at the first, never merged without them. A plugin that
+// writes them puts each into the preset's file, in the place of the entry of its key, and calls this with none.
 func (p *Plugin) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
+	if len(r.Entries) > 0 {
+		return wire.MergeResponse{}, plugin.Refusedf("/entries/0", "this plugin writes no entry into a merged file: %s", r.Entries[0].Key)
+	}
 	var presets []int
 	for i, f := range r.Preset {
 		if mergeable(f.Path) {

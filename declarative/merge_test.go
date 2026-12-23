@@ -151,3 +151,17 @@ func TestAProjectFileThePluginCannotMergeIsRefusedNamingIt(t *testing.T) {
 		t.Fatalf("got %v, want a refusal at /project/0", err)
 	}
 }
+
+// TestAMergeWithEntriesIsRefused: the default merge writes no entry, so it names the first and never answers as
+// though it had merged without it. Planted failure: the entries dropped.
+func TestAMergeWithEntriesIsRefused(t *testing.T) {
+	p := newPlugin(t, "testdata/clean.yaml")
+	entries := []wire.PresetEntry{{Key: "k", Target: "source", Rules: []string{"a.1"}}}
+	for name, preset := range map[string][]wire.File{"no preset file": nil, "a preset file": {jsonFile("a.json", `{}`)}} {
+		_, err := p.Merge(wire.MergeRequest{ToolVersion: "1.0.0", Preset: preset, Entries: entries})
+		var e *wire.Error
+		if !errors.As(err, &e) || e.Code != wire.CodeRefused || e.Path != "/entries/0" {
+			t.Errorf("%s: got %v, want a refusal at /entries/0", name, err)
+		}
+	}
+}
