@@ -139,6 +139,16 @@ type Error struct {
 	Code    Code   `json:"code"`
 	Message string `json:"message"`
 	Path    string `json:"path,omitempty"`
+	// Refusals is every refusal of a preset, the first of them the one Message and Path name. Only with
+	// CodeRefused, of the preset op, and only to an engine whose request has the feature refusal-list. A pointer,
+	// so that two errors stay comparable.
+	Refusals *[]Refusal `json:"refusals,omitempty"`
+}
+
+// Refusal is one item of Error.Refusals.
+type Refusal struct {
+	Path    string `json:"path"`
+	Message string `json:"message"`
 }
 
 func (e *Error) Error() string {
@@ -303,7 +313,10 @@ type Gathered struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     string   `json:"scratch,omitempty"`
 	Config      []Config `json:"config"`
-	Have        []Result `json:"have"`
+	// ConfigPath is the path of the one of Config the tool is told to load; the order of Config means nothing.
+	// Sent only to a plugin that needs preset-files. The declarative package does not read it.
+	ConfigPath string   `json:"config_path,omitempty"`
+	Have       []Result `json:"have"`
 }
 
 // PlanRequest asks what to run or read next.
