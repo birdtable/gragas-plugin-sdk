@@ -60,19 +60,33 @@ type Scalar struct {
 // non-string key or second document ever reaches it. An empty document has no
 // scalars.
 func Scalars(data []byte) ([]Scalar, error) {
-	v, err := ParseStrict(data)
-	if v == nil || err != nil {
-		return nil, err
-	}
+	_, out, err := ParseStrictScalars(data)
+	return out, err
+}
+
+// ParseStrictScalars is ParseStrict's value and Scalars' list from one decode
+// of data, for a caller that needs both. The scalars are nil where the value
+// is, and both are nil beside an error.
+func ParseStrictScalars(data []byte) (any, []Scalar, error) {
 	n, err := decodeOne(data)
 	if n == nil || err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if err := plain(n, 0); err != nil {
+		return nil, nil, err
+	}
+	v, err := (&converter{}).convert(n, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	if v == nil {
+		return nil, nil, nil
 	}
 	w := scalarWalk{lines: sourceLines(string(data))}
 	if err := w.walk(n, false); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return w.out, nil
+	return v, w.out, nil
 }
 
 // scalarWalk collects the scalars below a node; lines is the source, by line.
