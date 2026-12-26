@@ -2,6 +2,7 @@ package declarative_test
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -154,8 +155,13 @@ func TestTwoKeysThatAreOneFileWhereCaseFoldsAreRefusedNamingBoth(t *testing.T) {
 			t.Errorf("%s: files = %v, want sgconfig.yml and the first key's file alone", name, paths)
 		}
 		const want = "js.a.1: ast-grep source no-eval is not written: its key no-eval and js.b.1's key No-Eval are one file, rules/no-eval.yml, on a file system that folds case"
-		if len(resp.Notes) != 1 || resp.Notes[0] != want {
-			t.Errorf("%s: notes = %q, want %q", name, resp.Notes, want)
+		wanted := []string{want}
+		if name == "shipped" {
+			// The shipped adapter names no place for options.
+			wanted = append(wanted, "js.b.1: ast-grep source No-Eval: the options are not written: the preset has no place for them")
+		}
+		if !slices.Equal(resp.Notes, wanted) {
+			t.Errorf("%s: notes = %q, want %q", name, resp.Notes, wanted)
 		}
 	}
 }

@@ -60,6 +60,18 @@ func generateSettings(out *Generated, ad model.Adapter, cs []candidate, text []b
 			c.note(out, fmt.Sprintf("%s %s %s is not written: the key is no linter name", ad.Tool, c.b.Target, c.b.Key))
 			continue
 		}
+		where := fmt.Sprintf("%s %s %s", ad.Tool, c.b.Target, c.b.Key)
+		if c.b.Severity == offSeverity {
+			c.note(out, where+" is not written: the list of linters has no place for the off word")
+			continue
+		}
+		c.lost(out, where, false, false)
+		switch {
+		case c.trial:
+			c.noteOn(out, "the warning level", where+": "+noWarning)
+		case c.b.Severity != "" && c.b.Severity != model.SeverityError:
+			c.noteOn(out, "the severity", fmt.Sprintf("%s: the level %s is not written: the list of linters has no place for it", where, c.b.Severity))
+		}
 		if !slices.Contains(byKey[c.b.Key], string(c.rule)) {
 			byKey[c.b.Key] = append(byKey[c.b.Key], string(c.rule))
 		}

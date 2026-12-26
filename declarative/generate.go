@@ -238,7 +238,6 @@ type toolDoc struct {
 	docs     map[string]any
 	seen     map[string]candidate
 	folded   map[string]candidate
-	noted    bool
 	table    map[string][]string
 	copyOnce bool
 }
@@ -315,8 +314,15 @@ func (d *toolDoc) add(c candidate) {
 		}
 		c.noteOn(d.out, part, where+": "+note)
 	}
+	stated := word
 	if d.ad.Severities.Form == model.SeverityTable {
 		word = d.tabled(c, word)
+	}
+	// An entry that is off and cannot be written off would be read as on, so it is in no file.
+	placed := word != "" && (pl.Shape != model.ShapeList && pl.Severity != "" || d.ad.Severities.Form == model.SeverityTable)
+	if !placed && c.b.Severity == offSeverity {
+		c.note(d.out, where+" is not written: the preset has no place for the off word")
+		return
 	}
 	file := d.ad.Preset.Path
 	switch {
@@ -350,8 +356,53 @@ func (d *toolDoc) add(c candidate) {
 	case !dup:
 		d.doc = place(d.doc, pl, c.b, word)
 	}
+	if !placed && note == "" {
+		d.severityLost(c, where, stated)
+	}
+	value, options := entryPlaces(pl)
+	c.lost(d.out, where, value, options)
 	d.seen[c.b.Key] = c
 	d.out.Shipped = append(d.out.Shipped, Shipped{Rule: c.rule, Binding: c.b, File: file, Written: word})
+}
+
+// entryPlaces says whether a placement has a place for an entry's value and for its options.
+func entryPlaces(pl model.Placement) (value, options bool) {
+	if pl.Shape == model.ShapeList {
+		return false, pl.OptionsAt != ""
+	}
+	bare := pl.Value == "" && pl.Options == "" && !pl.OptionsTop && pl.Severity == "" && pl.Key == ""
+	return bare || pl.Value != "", pl.OptionsTop || pl.Options != ""
+}
+
+// lost notes the value and the options of a written entry that the writer has no place for.
+func (c candidate) lost(out *Generated, where string, value, options bool) {
+	if c.b.Value != nil && !value {
+		c.noteOn(out, "the value", where+": the value is not written: the preset has no place for it")
+	}
+	if len(c.b.Options) > 0 && !options {
+		c.noteOn(out, "the options", where+": the options are not written: the preset has no place for them")
+	}
+}
+
+// severityLost notes the level of a written entry that is in no file, where the entry reads as other than stated
+// without it: an entry with no level written fails as an error.
+func (d *toolDoc) severityLost(c candidate, where, word string) {
+	warns := c.trial && d.ad.Severities.Warning != ""
+	if !warns && (c.b.Severity == "" || c.b.Severity == model.SeverityError) {
+		return
+	}
+	part, why := "the severity", "the preset has no place for it"
+	if c.trial {
+		part = "the warning level"
+	}
+	pl := d.ad.Preset.Placement
+	if d.ad.Severities.Form == model.SeverityTable && (pl.SeverityTable == "" || pl.SeverityItem.Shape == "") {
+		part, why = "the severity table", "no severity table is written: the adapter gives no shape for its items"
+	}
+	if word == "" {
+		word = string(c.b.Severity)
+	}
+	c.noteOn(d.out, part, fmt.Sprintf("%s: the level %s is not written: %s", where, word, why))
 }
 
 // protoKey is the one key a JS object literal does not make a property of.
@@ -384,10 +435,6 @@ func (d *toolDoc) tabled(c candidate, word string) string {
 		return ""
 	}
 	if pl.SeverityTable == "" || pl.SeverityItem.Shape == "" {
-		if !d.noted {
-			d.noted = true
-			c.noteOn(d.out, "the severity table", c.b.Tool+": no severity table is written: the adapter gives no shape for its items")
-		}
 		return ""
 	}
 	if !d.isError(word) {

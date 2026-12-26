@@ -1,0 +1,67 @@
+package declarative_test
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas-plugin-sdk/declarative"
+	"github.com/birdtable/gragas-plugin-sdk/wire"
+)
+
+// TestEveryPartOfAnEntryIsInTheFileOrInNotDone: for each shape of preset, each part an entry states (value, options,
+// severity, trial) is in the written file or stands in not_done under its rule.
+// Risk: the project reads a rule as applied in full while the writer dropped a part of it.
+func TestEveryPartOfAnEntryIsInTheFileOrInNotDone(t *testing.T) {
+	t.Parallel()
+	plain := string(read(t, "testdata/bridge/plain.yaml"))
+	head, rest, _ := strings.Cut(plain, "  placement:\n")
+	_, tail, _ := strings.Cut(rest, "  wiring:\n")
+	for name, c := range map[string]struct {
+		placement string
+	}{
+		"a list with no table":       {placement: "    shape: list\n    each: /rules\n    key: /name\n"},
+		"an object with no pointers": {placement: "    shape: object\n    each: /rules\n"},
+		"an object with a value":     {placement: "    shape: object\n    each: /rules\n    value: /v\n"},
+		"an object with a severity":  {placement: "    shape: object\n    each: /rules\n    severity: /s\n"},
+		"an object with every place": {placement: "    shape: object\n    each: /rules\n    value: /v\n    options: /o\n    severity: /s\n"},
+	} {
+		doc := head + "  placement:\n" + c.placement + "  wiring:\n" + tail
+		p, err := declarative.New([]byte(doc))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		for _, trial := range []bool{false, true} {
+			e := presetEntry("a", "source", "warning", "go.a.1")
+			e.Value, e.Options, e.Trial = json.RawMessage(`"V7"`), json.RawMessage(`{"o":"O8"}`), trial
+			if trial {
+				e.Severity = "error"
+			}
+			got, err := p.Build(rootBuild(presetRequest{ToolVersion: "2.3.0", Mark: "m", Entries: []wire.PresetEntry{e}}))
+			if err != nil {
+				t.Errorf("%s: %v", name, err)
+				continue
+			}
+			var what []string
+			for _, n := range got.NotDone {
+				if n.Rule == "go.a.1" {
+					what = append(what, n.What)
+				}
+			}
+			level := "the severity"
+			if trial {
+				level = "the warning level"
+			}
+			text := got.Files[0].Text
+			for part, inFile := range map[string]bool{
+				"the value": strings.Contains(text, "V7"), "the options": strings.Contains(text, "O8"), level: strings.Contains(text, "warn"),
+			} {
+				if inFile == slices.Contains(what, part) {
+					t.Errorf("%s, trial %v: %s: in the file %v, not done %v\n%s", name, trial, part, inFile, what, text)
+				}
+			}
+		}
+	}
+}

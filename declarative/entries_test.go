@@ -47,7 +47,14 @@ func TestAPresetIsWrittenFromTheEntriesWithTheRequestsMarkInItsFirstLine(t *test
 	if len(resp.Files) != 1 || resp.Files[0].Path != "lint-a.yml" || resp.Files[0].Text != want {
 		t.Errorf("files = %+v, want one file lint-a.yml with\n%s", resp.Files, want)
 	}
-	if len(resp.Notes) != 1 || resp.Notes[0] != "go.d.1: lint-a prose other is not shipped: the tool does not cover that target" {
+	// A list's entry is its bare name, so the value and the warning level of an entry are in no file, and are said.
+	wanted := []string{
+		"go.b.1: lint-a source max-len: the level warn is not written: the preset has no place for it",
+		"go.b.1: lint-a source max-len: the value is not written: the preset has no place for it",
+		"go.c.1: lint-a config trialrule: the level warn is not written: the preset has no place for it",
+		"go.d.1: lint-a prose other is not shipped: the tool does not cover that target",
+	}
+	if !slices.Equal(resp.Notes, wanted) {
 		t.Errorf("notes = %q", resp.Notes)
 	}
 }
