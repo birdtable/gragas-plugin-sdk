@@ -17,7 +17,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon"
 )
 
-// ErrHarness is a harness manifest, or a call on one, that contract 3 does not allow. Every refusal below wraps it
+// ErrHarness is a harness manifest, or a call on one, that contract 4 does not allow. Every refusal below wraps it
 // and says which field.
 var ErrHarness = errors.New("the harness is refused")
 
@@ -56,8 +56,8 @@ type Hook struct {
 	File    string `json:"file"`
 	Event   string `json:"event"`
 	Matcher string `json:"matcher"`
-	// Argv holds the words of the hook's command, with {query} and {file} left in them: the schema names {file} as
-	// the file about to be edited, and each harness plugin maps it.
+	// Argv holds the words of the hook's command, with {query} left in them. gragas's own flags among them say where
+	// the command reads the edited file's path, from the event on standard input.
 	Argv []string `json:"argv"`
 }
 
@@ -67,7 +67,7 @@ var (
 	manifestErr    error
 )
 
-// schema is contract 3's manifest schema, the copy the SDK carries, compiled once.
+// schema is contract 4's manifest schema, the copy the SDK carries, compiled once.
 func schema() (*jsonschema.Schema, error) {
 	manifestOnce.Do(func() {
 		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(contract.Manifest()))
@@ -84,7 +84,7 @@ func schema() (*jsonschema.Schema, error) {
 	return manifestSchema, manifestErr
 }
 
-// ReadHarness reads the manifest of a harness plugin as contract 3 says it: JSON alone, with no key twice, held to
+// ReadHarness reads the manifest of a harness plugin as contract 4 says it: JSON alone, with no key twice, held to
 // the schema, and of the kind harness. The schema is the only copy of the field rules.
 func ReadHarness(manifest []byte) (Harness, error) {
 	if _, err := canon.Decode(manifest); err != nil {
@@ -99,7 +99,7 @@ func ReadHarness(manifest []byte) (Harness, error) {
 		return Harness{}, refusedHarness("the manifest is not JSON: %v", err)
 	}
 	if err := s.Validate(doc); err != nil {
-		return Harness{}, refusedHarness("the manifest does not hold to contract 3: %v", err)
+		return Harness{}, refusedHarness("the manifest does not hold to contract 4: %v", err)
 	}
 	var h Harness
 	var kind struct {
@@ -169,9 +169,9 @@ func quote(s string) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-// Line is the words of the hook's command with {query} replaced by the saved query it runs. {file} stays in them:
-// the schema has the harness give the file about to be edited. Each word it returns holds to the schema's form of a
-// hook word, so a query that is not one such word is refused, and so is one that holds a brace.
+// Line is the words of the hook's command with {query} replaced by the saved query it runs. Each word it returns
+// holds to the schema's form of a hook word, so a query that is not one such word is refused, and so is one that
+// holds a brace.
 func (h Hook) Line(query string) ([]string, error) {
 	word, err := hookWord()
 	if err != nil {

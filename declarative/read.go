@@ -573,8 +573,9 @@ func readLines(o model.AdapterOutput, out []byte) ([]model.Diagnostic, error) {
 	var found []model.Diagnostic
 	for line := range strings.SplitSeq(string(out), "\n") {
 		line = strings.TrimSuffix(line, "\r")
+		// A finding could stand on it, and the tool prints text the project chose: passed over, it would hide one.
 		if len(line) > maxLine {
-			continue
+			return nil, printed("a line of %d bytes is longer than %d, the most that is read", len(line), maxLine)
 		}
 		m := re.FindStringSubmatch(line)
 		if m == nil {

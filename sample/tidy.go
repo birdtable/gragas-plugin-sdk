@@ -6,6 +6,7 @@ package sample
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -13,7 +14,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Tidy is the sample plugin: it provides all five operations.
+// Tidy is the sample plugin: it provides plan, entries, findings, rank and build.
 type Tidy struct{ plugin.Unsupported }
 
 func (Tidy) Plan(r wire.PlanRequest) (wire.PlanResponse, error) {
@@ -94,18 +95,21 @@ func (Tidy) Rank(r wire.RankRequest) (wire.RankResponse, error) {
 	return out, nil
 }
 
-// Preset writes a file of the entries, the mark in its first line, and a second file, given out of order.
-func (Tidy) Preset(r wire.PresetRequest) (wire.PresetResponse, error) {
+// Build writes a file of the entries of every package, the mark in its first line, and a second file, given out of order.
+func (Tidy) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 	var b strings.Builder
 	b.WriteString("# " + r.Mark + "\n")
-	for _, e := range r.Entries {
-		if string(e.Options) != "" && e.Key == "refuse-me" {
-			return wire.PresetResponse{}, plugin.Refusedf("/entries/0/options", "tidy cannot write options for %s", e.Key)
+	for i, p := range r.Packages {
+		for j, e := range p.Entries {
+			if string(e.Options) != "" && e.Key == "refuse-me" {
+				at := fmt.Sprintf("/packages/%d/entries/%d/options", i, j)
+				return wire.BuildResponse{}, plugin.Refusedf(at, "tidy cannot write options for %s", e.Key)
+			}
+			b.WriteString(e.Key + "=on\n")
 		}
-		b.WriteString(e.Key + "=on\n")
 	}
-	return wire.PresetResponse{Files: []wire.PresetFile{
-		{Path: "z.tidy", Text: "# " + r.Mark + "\nz\n"},
-		{Path: "a.tidy", Text: b.String()},
+	return wire.BuildResponse{Files: []wire.BuiltFile{
+		{Path: "z.tidy", Text: "# " + r.Mark + "\nz\n", Role: wire.RoleBuilt},
+		{Path: "a.tidy", Text: b.String(), Role: wire.RoleBuilt},
 	}}, nil
 }

@@ -9,14 +9,14 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/declarative/harness"
 )
 
-// The harness kind: a fixture harness that names no real one. The rows hold what contract 3 lets a harness manifest say (a folder,
+// The harness kind: a fixture harness that names no real one. The rows hold what contract 4 lets a harness manifest say (a folder,
 // the field that carries several file patterns, the before-edit hook) and what the reader refuses.
 
 const fixtureWasm = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
 
 // fixtureHarness is a harness manifest with a folder, a list-form pattern field and a hook that runs a saved query.
 const fixtureHarness = `{
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "harness",
   "name": "fixture-harness",
@@ -25,7 +25,7 @@ const fixtureHarness = `{
     "folder": ".fixture/rules",
     "index": "INDEX.md",
     "file_pattern": {"field": "globs", "form": "list"},
-    "hook": {"file": ".fixture/settings.json", "event": "PreEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "{file}"]}
+    "hook": {"file": ".fixture/settings.json", "event": "PreEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path"]}
   },
   "wasm": "` + fixtureWasm + `"
 }`
@@ -83,8 +83,8 @@ func TestAHarnessManifestWithThreePatternsOnOneRuleFileValidates(t *testing.T) {
 }
 
 // TestAHookLineThatRunsASavedQueryIsAccepted: the hook's words read, and the line it prints holds the query where {query} stood and
-// {file} still to be given at the edit.
-// Risk: the placeholder is filled with the wrong word, or {file} is filled before there is a file.
+// its other words as they were.
+// Risk: the placeholder is filled with the wrong word, or another word of the line is changed.
 func TestAHookLineThatRunsASavedQueryIsAccepted(t *testing.T) {
 	t.Parallel()
 	h := readFixture(t)
@@ -95,7 +95,7 @@ func TestAHookLineThatRunsASavedQueryIsAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"gragas", "query", "rules-for-file", "{file}"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"gragas", "query", "rules-for-file", "--file-at", "tool_input.file_path"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q want %q", got, want)
 	}
 }
@@ -136,7 +136,7 @@ func TestAFolderThatCouldReachOrRunCodeIsRefused(t *testing.T) {
 	bad := []string{"/abs", "..", "a/../b", ".", "a//b", "a/", ".git", ".GIT", "x/.Git/y", ".git.", ".github", ".GitHub", ".gragas", ".husky", ".githooks", ".GitHooks",
 		"a/b.", "...", "a b", "a\\b", "a​", "a\nb"}
 	for _, f := range bad {
-		if _, err := harness.ReadHarness(edited(t, `".fixture/rules"`, quoted(f))); !errors.Is(err, harness.ErrHarness) {
+		if _, err := harness.ReadHarness(edited(t, `".fixture/rules"`, quoted(f))); !refusedNaming(err, "folder") {
 			t.Errorf("folder %q: err %v", f, err)
 		}
 	}
@@ -145,6 +145,11 @@ func TestAFolderThatCouldReachOrRunCodeIsRefused(t *testing.T) {
 			t.Errorf("folder %q read as %q", f, h.Harness.Folder)
 		}
 	}
+}
+
+// refusedNaming is whether err is a refusal of the harness that names what it refuses.
+func refusedNaming(err error, what string) bool {
+	return errors.Is(err, harness.ErrHarness) && strings.Contains(err.Error(), what)
 }
 
 func quoted(s string) string {
@@ -157,7 +162,7 @@ func quoted(s string) string {
 func TestTheIndexIsNeverConfig(t *testing.T) {
 	t.Parallel()
 	for _, i := range []string{"config", "Config", "CONFIG", "a/b", "", ".x", "x."} {
-		if _, err := harness.ReadHarness(edited(t, `"INDEX.md"`, quoted(i))); !errors.Is(err, harness.ErrHarness) {
+		if _, err := harness.ReadHarness(edited(t, `"INDEX.md"`, quoted(i))); !refusedNaming(err, "index") {
 			t.Errorf("index %q: err %v", i, err)
 		}
 	}
@@ -179,7 +184,7 @@ func TestAPatternFieldHoldsTheFormItNames(t *testing.T) {
 		"empty field":          edited(t, `"globs"`, `""`),
 		"no form":              edited(t, `, "form": "list"`, ""),
 	} {
-		if _, err := harness.ReadHarness(m); !errors.Is(err, harness.ErrHarness) {
+		if _, err := harness.ReadHarness(m); !refusedNaming(err, "file_pattern") {
 			t.Errorf("%s: err %v", name, err)
 		}
 	}
@@ -215,46 +220,51 @@ func TestTheHookIsHeldToTheWordsOfTheContract(t *testing.T) {
 		"a semicolon":         edited(t, `"{query}"`, `"x;y"`),
 		"a dollar":            edited(t, `"{query}"`, `"$HOME"`),
 		"another placeholder": edited(t, `"{query}"`, `"{cwd}"`),
+		"the old file word":   edited(t, `"{query}"`, `"{file}"`),
 		"an empty word":       edited(t, `"{query}"`, `""`),
-		"no words":            edited(t, `["gragas", "query", "{query}", "{file}"]`, `[]`),
-		"too many words":      edited(t, `["gragas", "query", "{query}", "{file}"]`, `["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]`),
+		"no words":            edited(t, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path"]`, `[]`),
+		"too many words":      edited(t, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path"]`, `["a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a","a"]`),
 		"a bad event":         edited(t, `"PreEdit"`, `"1x"`),
 		"a bad matcher":       edited(t, `"Edit|Write"`, `"Edit Write"`),
 		"a parent file":       edited(t, `".fixture/settings.json"`, `"../settings.json"`),
 		"an absolute file":    edited(t, `".fixture/settings.json"`, `"/etc/x"`),
-		"no argv":             edited(t, `, "argv": ["gragas", "query", "{query}", "{file}"]`, ""),
+		"no argv":             edited(t, `, "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path"]`, ""),
 	} {
-		if _, err := harness.ReadHarness(m); !errors.Is(err, harness.ErrHarness) {
+		if _, err := harness.ReadHarness(m); !refusedNaming(err, "hook") {
 			t.Errorf("%s: err %v", name, err)
 		}
 	}
 	readFixture(t, `, "matcher": "Edit|Write"`, "")
 }
 
-// TestAHarnessManifestIsHeldToContractThree: a contract-2 manifest, a tool manifest, a YAML one, one with a field the schema does not
+// TestAHarnessManifestIsHeldToContractFour: a contract-3 manifest, a tool manifest, a YAML one, one with a field the schema does not
 // name, a key twice, a bad digest, name or version, and a repeated feature are refused.
 // Risk: an old or looser manifest is read as a harness.
-func TestAHarnessManifestIsHeldToContractThree(t *testing.T) {
+func TestAHarnessManifestIsHeldToContractFour(t *testing.T) {
 	t.Parallel()
-	yaml := []byte("contract: 3\nkind: harness\n")
-	for name, m := range map[string][]byte{
-		"contract 2":           edited(t, `"contract": 3`, `"contract": 2`),
-		"contract 3.0 as text": edited(t, `"contract": 3`, `"contract": "3"`),
-		"a tool":               edited(t, `"kind": "harness"`, `"kind": "tool"`),
-		"yaml":                 yaml,
-		"an extra field":       edited(t, `"needs": [],`, `"needs": [], "extra": 1,`),
-		"an extra inner":       edited(t, `"index": "INDEX.md",`, `"index": "INDEX.md", "extra": 1,`),
-		"a key twice":          edited(t, `"kind": "harness",`, `"kind": "harness", "kind": "harness",`),
-		"a bad digest":         edited(t, fixtureWasm, "sha256:abc"),
-		"an upper name":        edited(t, `"fixture-harness"`, `"Fixture"`),
-		"a leading zero":       edited(t, `"1.0.0"`, `"01.0.0"`),
-		"a repeated need":      edited(t, `"needs": []`, `"needs": ["off-entries", "off-entries"]`),
-		"no wasm": edited(t, `,
-  "wasm": "`+fixtureWasm+`"`, ""),
-		"an array": []byte(`[]`),
+	yaml := []byte("contract: 4\nkind: harness\n")
+	for name, c := range map[string]struct {
+		m    []byte
+		says string
+	}{
+		"contract 2":           {edited(t, `"contract": 4`, `"contract": 2`), "/contract"},
+		"contract 3":           {edited(t, `"contract": 4`, `"contract": 3`), "/contract"},
+		"contract 4.0 as text": {edited(t, `"contract": 4`, `"contract": "4"`), "/contract"},
+		"a tool":               {edited(t, `"kind": "harness"`, `"kind": "tool"`), "kind"},
+		"yaml":                 {yaml, "not JSON"},
+		"an extra field":       {edited(t, `"needs": [],`, `"needs": [], "extra": 1,`), "extra"},
+		"an extra inner":       {edited(t, `"index": "INDEX.md",`, `"index": "INDEX.md", "extra": 1,`), "extra"},
+		"a key twice":          {edited(t, `"kind": "harness",`, `"kind": "harness", "kind": "harness",`), "kind"},
+		"a bad digest":         {edited(t, fixtureWasm, "sha256:abc"), "/wasm"},
+		"an upper name":        {edited(t, `"fixture-harness"`, `"Fixture"`), "/name"},
+		"a leading zero":       {edited(t, `"1.0.0"`, `"01.0.0"`), "/version"},
+		"a repeated need":      {edited(t, `"needs": []`, `"needs": ["off-entries", "off-entries"]`), "/needs"},
+		"no wasm": {edited(t, `,
+  "wasm": "`+fixtureWasm+`"`, ""), "wasm"},
+		"an array": {[]byte(`[]`), "array"},
 	} {
-		if _, err := harness.ReadHarness(m); !errors.Is(err, harness.ErrHarness) {
-			t.Errorf("%s: err %v", name, err)
+		if _, err := harness.ReadHarness(c.m); !refusedNaming(err, c.says) {
+			t.Errorf("%s: err %v, want one naming %s", name, err, c.says)
 		}
 	}
 	readFixture(t, `"needs": []`, `"needs": ["off-entries"]`)

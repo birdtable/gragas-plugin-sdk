@@ -67,14 +67,14 @@ override.go is copied because table.go still calls it, and goes with the first e
 
 Dependencies: go.yaml.in/yaml/v3 v3.0.6 (internal/ordered) and golang.org/x/mod v0.42.0 (version.go, semver), the versions gragas pins.
 
-New here, not copied from gragas: entries.go (the step from a wire preset request to the candidates the moved writer takes, and Plugin, New and Preset), plan.go (Plan: the adapter argv in the wire words, and for a config read of files the call of the rounds), rounds.go (the plan rounds for a config read of files, and its Entries), configfile.go, rank.go (Rank, conformance depth), entries_read.go (Entries and Findings: the moved reader's typed entries and diagnostics as the wire's),
+New here, not copied from gragas: entries.go (the step from a wire build request to the candidates the moved writer takes, and Plugin, New and Build), plan.go (Plan: the adapter argv in the wire words, and for a config read of files the call of the rounds), rounds.go (the plan rounds for a config read of files, and its Entries), configfile.go, rank.go (Rank, conformance depth), entries_read.go (Entries and Findings: the moved reader's typed entries and diagnostics as the wire's),
 entries_test.go, entries_internal_test.go, rounds_test.go and read_32bit_test.go (their rows), testdata/adapters/{ast-grep/1.1.0,eslint/1.1.0,golangci-lint/1.0.0,tsc/1.1.0}.yaml (the four adapters release-1 ships, internal/host/assets/adapters/, verbatim, read by TestTheFourShippedAdaptersReadAsTheyDidThroughLink), testdata/bridge/plain.yaml (testdata/clean.yaml without its settings input), and helpers_test.go.
-All five operations are provided.
+plan, entries, findings, rank and build are provided; build writes one package at the root and refuses decisions about a rule, so compare, report and comments answer unsupported.
 entries.go no longer replaces the mark in the output; it sets Generated.Mark.
 The declarative package has no go.mod of its own: it is one module with the rest of the SDK, and its two requirements (go.yaml.in/yaml/v3 v3.0.6, golang.org/x/mod v0.42.0) are in the root go.mod.
  12. An off entry (the contract's feature off-entries): generate.go gains offSeverity and severityWord returns the first of the adapter's off_words for a binding at it, before the trial's warning;
-       entries.go's candidates reads wire.PresetEntry.Off into that severity, and refuses an entry that is off and has a severity (at /entries/N/severity), and an off entry of a tool with no off_words or
-       a severity table (at /entries/N/off), naming the key. gragas's own link has no such entry. off_test.go is new.
+       entries.go's candidates reads wire.PresetEntry.Off into that severity, and refuses an entry that is off and has a severity (at /packages/N/entries/N/severity), and an off entry of a tool with no off_words or
+       a severity table (at /packages/N/entries/N/off), naming the key. gragas's own link has no such entry. off_test.go is new.
  13. The documents shape, one file of YAML documents with one document per entry (ast-grep's `scan --rule`). The SDK only; gragas's link has no such shape, and no gragas contract file names one:
        internal/model/adapter.go: Shapes() gains ShapeDocuments ("documents"); FileRead gains Documents (documents), which makes its Config the file of entries, with no Dirs and no Ext.
        preset.go: placement reads shape documents (refuses each, dir and severity_table; options_top is allowed); documentsMeetTheRest refuses a documents preset that is not YAML or that has lines or settings.
@@ -86,3 +86,7 @@ The declarative package has no go.mod of its own: it is one module with the rest
  15. internal/ordered/scalars.go gains ParseStrictScalars, ParseStrict's value and the list of scalars from one decode of the document, with ParseStrict's refusals in its order and words; read.go's
        configDocument (the yaml case) and apart use it, so a YAML config document is decoded once and not three times. Scalars, which had no caller left, is taken out.
        internal/ordered/scalars_once_test.go and read_once_internal_test.go are new: their rows.
+ 16. An entry that several rules hold: generate.go's candidate gains also, the other rules, and note, which adds a note once under each rule; add writes its notes through it, and generate_settings.go's note for a key that is
+       no linter name starts with the rule, not the tool. collect's candidate literal is keyed. entries.go fills also and names every rule in not_done.
+ 17. Contract 4's not_done: what names the part that is not done, "the entry" where it is left out, and "the warning level", "the severity" or "the severity table" of one that is written. generate.go's Generated keeps the part by note
+       (noteOn), and entries.go's Build reads it.

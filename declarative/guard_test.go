@@ -26,27 +26,37 @@ func (served) Findings(wire.FindingsRequest) (wire.FindingsResponse, error) {
 
 func (served) Rank(wire.RankRequest) (wire.RankResponse, error) { return wire.RankResponse{}, nil }
 
-func (served) Merge(wire.MergeRequest) (wire.MergeResponse, error) {
-	return wire.MergeResponse{}, nil
+func (served) Build(wire.BuildRequest) (wire.BuildResponse, error) { return wire.BuildResponse{}, nil }
+
+func (served) Compare(wire.CompareRequest) (wire.CompareResponse, error) {
+	return wire.CompareResponse{}, nil
 }
 
-func (served) Preset(wire.PresetRequest) (wire.PresetResponse, error) {
-	return wire.PresetResponse{}, nil
+func (served) Report(wire.ReportRequest) (wire.ReportResponse, error) {
+	return wire.ReportResponse{}, nil
 }
 
-// operations calls each of the five operations of p for the tool version v, by name.
+func (served) Comments(wire.CommentsRequest) (wire.CommentsResponse, error) {
+	return wire.CommentsResponse{}, nil
+}
+
+// operations calls each of the eight operations of p for the tool version v, by name.
 func operations(p plugin.Plugin, v string) map[string]error {
 	g := wire.Gathered{ToolVersion: v}
 	_, plan := p.Plan(wire.PlanRequest{Gathered: g})
 	_, entries := p.Entries(wire.EntriesRequest{Gathered: g})
 	_, findings := p.Findings(wire.FindingsRequest{Gathered: g})
 	_, rank := p.Rank(wire.RankRequest{ToolVersion: v})
-	_, preset := p.Preset(wire.PresetRequest{ToolVersion: v})
-	return map[string]error{"plan": plan, "entries": entries, "findings": findings, "rank": rank, "preset": preset}
+	_, build := p.Build(wire.BuildRequest{ToolVersion: v})
+	_, compare := p.Compare(wire.CompareRequest{ToolVersion: v})
+	_, report := p.Report(wire.ReportRequest{ToolVersion: v})
+	_, comments := p.Comments(wire.CommentsRequest{ToolVersion: v})
+	return map[string]error{"plan": plan, "entries": entries, "findings": findings, "rank": rank, "build": build,
+		"compare": compare, "report": report, "comments": comments}
 }
 
 // TestGuardRefusesEachOperationOutsideTheRange: a version below the range, above it, and one that is not
-// major.minor.patch are unsupported in each of the five operations, with the message that names the tool and the
+// major.minor.patch are unsupported in each of the eight operations, with the message that names the tool and the
 // range, or the version's shape.
 // Risk: a plugin answers a tool version it was never written for.
 func TestGuardRefusesEachOperationOutsideTheRange(t *testing.T) {

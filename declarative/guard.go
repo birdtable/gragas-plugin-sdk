@@ -62,16 +62,30 @@ func (g guard) Rank(r wire.RankRequest) (wire.RankResponse, error) {
 	return g.Plugin.Rank(r)
 }
 
-func (g guard) Preset(r wire.PresetRequest) (wire.PresetResponse, error) {
+func (g guard) Build(r wire.BuildRequest) (wire.BuildResponse, error) {
 	if err := g.in(r.ToolVersion); err != nil {
-		return wire.PresetResponse{}, err
+		return wire.BuildResponse{}, err
 	}
-	return g.Plugin.Preset(r)
+	return g.Plugin.Build(r)
 }
 
-func (g guard) Merge(r wire.MergeRequest) (wire.MergeResponse, error) {
+func (g guard) Compare(r wire.CompareRequest) (wire.CompareResponse, error) {
 	if err := g.in(r.ToolVersion); err != nil {
-		return wire.MergeResponse{}, err
+		return wire.CompareResponse{}, err
 	}
-	return g.Plugin.Merge(r)
+	return g.Plugin.Compare(r)
+}
+
+func (g guard) Report(r wire.ReportRequest) (wire.ReportResponse, error) {
+	if err := g.in(r.ToolVersion); err != nil {
+		return wire.ReportResponse{}, err
+	}
+	return g.Plugin.Report(r)
+}
+
+func (g guard) Comments(r wire.CommentsRequest) (wire.CommentsResponse, error) {
+	if err := g.in(r.ToolVersion); err != nil {
+		return wire.CommentsResponse{}, err
+	}
+	return g.Plugin.Comments(r)
 }

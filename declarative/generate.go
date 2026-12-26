@@ -60,6 +60,8 @@ type Generated struct {
 	// Notes name, in the engine's words, each binding not shipped and each
 	// entry written other than as the rulebook states it. They hold no date.
 	Notes []string
+	// part is, by note, the part that is not done of an entry that is written; a note not in it leaves the entry out.
+	part map[string]string
 }
 
 const (
@@ -79,6 +81,26 @@ type candidate struct {
 	rule  model.RuleID
 	trial bool
 	b     model.Binding
+	// also are the other rules of an entry that several rules hold: what is not done of it is noted under each.
+	also []model.RuleID
+}
+
+// noteOn is note for an entry that is written, naming the part of it that is not.
+func (c candidate) noteOn(out *Generated, part, why string) {
+	if out.part == nil {
+		out.part = map[string]string{}
+	}
+	for _, r := range append([]model.RuleID{c.rule}, c.also...) {
+		out.part[string(r)+": "+why] = part
+	}
+	c.note(out, why)
+}
+
+// note adds "<rule>: <why>" to out, once under each rule of the candidate.
+func (c candidate) note(out *Generated, why string) {
+	for _, r := range append([]model.RuleID{c.rule}, c.also...) {
+		out.Notes = append(out.Notes, string(r)+": "+why)
+	}
 }
 
 // Generate writes the preset files of the book, one per tool, each whole and
@@ -157,7 +179,7 @@ func collect(out *Generated, book model.Book, adapters map[string]model.Adapter,
 			case !slices.Contains(ad.Targets, b.Target):
 				out.Notes = append(out.Notes, where+" is not shipped: the tool does not cover that target")
 			default:
-				byTool[b.Tool] = append(byTool[b.Tool], candidate{r.ID, r.Status == model.Trial, b})
+				byTool[b.Tool] = append(byTool[b.Tool], candidate{rule: r.ID, trial: r.Status == model.Trial, b: b})
 			}
 		}
 	}
@@ -216,7 +238,6 @@ type toolDoc struct {
 	docs     map[string]any
 	seen     map[string]candidate
 	folded   map[string]candidate
-	noted    bool
 	table    map[string][]string
 	copyOnce bool
 }
@@ -260,17 +281,19 @@ func generateTool(out *Generated, ad model.Adapter, cs []candidate) {
 }
 
 // sameEntry says whether two bindings of an entry state it alike.
-func sameEntry(a, b model.Binding) bool {
-	return fmt.Sprintf("%#v %#v %q", a.Value, a.Options, a.Severity) == fmt.Sprintf("%#v %#v %q", b.Value, b.Options, b.Severity)
+func sameEntry(a, b candidate) bool {
+	return a.trial == b.trial && fmt.Sprintf("%#v %#v %q", a.b.Value, a.b.Options, a.b.Severity) == fmt.Sprintf("%#v %#v %q", b.b.Value, b.b.Options, b.b.Severity)
 }
 
-// partOtherwise names the first part, of value, options and severity, that
+// partOtherwise names the first part, of value, options, severity and trial, that
 // two bindings of an entry state otherwise; sameEntry has found one.
-func partOtherwise(a, b model.Binding) string {
+func partOtherwise(a, b candidate) string {
 	switch {
-	case fmt.Sprintf("%#v", a.Value) != fmt.Sprintf("%#v", b.Value):
+	case fmt.Sprintf("%#v %#v %q", a.b.Value, a.b.Options, a.b.Severity) == fmt.Sprintf("%#v %#v %q", b.b.Value, b.b.Options, b.b.Severity):
+		return "trial level"
+	case fmt.Sprintf("%#v", a.b.Value) != fmt.Sprintf("%#v", b.b.Value):
 		return "value"
-	case fmt.Sprintf("%#v", a.Options) != fmt.Sprintf("%#v", b.Options):
+	case fmt.Sprintf("%#v", a.b.Options) != fmt.Sprintf("%#v", b.b.Options):
 		return "options"
 	}
 	return "severity"
@@ -279,32 +302,43 @@ func partOtherwise(a, b model.Binding) string {
 // add writes one candidate's entry, or names why it is not written.
 func (d *toolDoc) add(c candidate) {
 	pl := d.ad.Preset.Placement
-	where := fmt.Sprintf("%s: %s %s %s", c.rule, c.b.Tool, c.b.Target, c.b.Key)
+	where := fmt.Sprintf("%s %s %s", c.b.Tool, c.b.Target, c.b.Key)
 	first, dup := d.seen[c.b.Key]
-	if dup && !sameEntry(first.b, c.b) {
-		d.out.Notes = append(d.out.Notes, fmt.Sprintf("%s is not written: %s already sets the entry's %s otherwise", where, first.rule, partOtherwise(first.b, c.b)))
+	if dup && !sameEntry(first, c) {
+		c.note(d.out, fmt.Sprintf("%s is not written: %s already sets the entry's %s otherwise", where, first.rule, partOtherwise(first, c)))
 		return
 	}
 	word, note := severityWord(d.ad.Severities, c)
 	if note != "" {
-		d.out.Notes = append(d.out.Notes, where+": "+note)
+		part := "the severity"
+		if note == noWarning {
+			part = "the warning level"
+		}
+		c.noteOn(d.out, part, where+": "+note)
 	}
+	stated := word
 	if d.ad.Severities.Form == model.SeverityTable {
 		word = d.tabled(c, word)
+	}
+	// An entry that is off and cannot be written off would be read as on, so it is in no file.
+	placed := word != "" && (pl.Shape != model.ShapeList && pl.Severity != "" || d.ad.Severities.Form == model.SeverityTable)
+	if !placed && c.b.Severity == offSeverity {
+		c.note(d.out, where+" is not written: the preset has no place for the off word")
+		return
 	}
 	file := d.ad.Preset.Path
 	switch {
 	case d.ad.Preset.Format == model.PresetJS && (c.b.Key == protoKey || hasProtoKey(toOrdered(c.b.Value)) || hasProtoKey(toOrdered(c.b.Options))):
-		d.out.Notes = append(d.out.Notes, where+" is not written: a JS object literal reads the key "+protoKey+" as the prototype, not as a property")
+		c.note(d.out, where+" is not written: a JS object literal reads the key "+protoKey+" as the prototype, not as a property")
 		return
 	case pl.Shape == model.ShapeDocuments:
 		if option, place := topClash(pl, c.b); option != "" {
-			d.out.Notes = append(d.out.Notes, fmt.Sprintf("%s is not written: its option %q is where placement.%s writes", where, option, place))
+			c.note(d.out, fmt.Sprintf("%s is not written: its option %q is where placement.%s writes", where, option, place))
 			return
 		}
 		d.docs[c.b.Key] = entryDoc(pl, c.b, word)
 	case pl.Shape == model.ShapeFiles && !safeFile.MatchString(c.b.Key):
-		d.out.Notes = append(d.out.Notes, where+" is not written: the key is no file name")
+		c.note(d.out, where+" is not written: the key is no file name")
 		return
 	case pl.Shape == model.ShapeFiles:
 		file = pl.Dir + "/" + c.b.Key + extension(file)
@@ -312,11 +346,11 @@ func (d *toolDoc) add(c candidate) {
 		// system folds case, and the later write would replace the first
 		// entry's whole file: the first stays written.
 		if other, ok := d.folded[strings.ToLower(c.b.Key)]; ok && other.b.Key != c.b.Key {
-			d.out.Notes = append(d.out.Notes, fmt.Sprintf("%s is not written: its key %s and %s's key %s are one file, %s, on a file system that folds case", where, c.b.Key, other.rule, other.b.Key, file))
+			c.note(d.out, fmt.Sprintf("%s is not written: its key %s and %s's key %s are one file, %s, on a file system that folds case", where, c.b.Key, other.rule, other.b.Key, file))
 			return
 		}
 		if option, place := topClash(pl, c.b); option != "" {
-			d.out.Notes = append(d.out.Notes, fmt.Sprintf("%s is not written: its option %q is where placement.%s writes", where, option, place))
+			c.note(d.out, fmt.Sprintf("%s is not written: its option %q is where placement.%s writes", where, option, place))
 			return
 		}
 		d.files[file] = entryDoc(pl, c.b, word)
@@ -324,8 +358,55 @@ func (d *toolDoc) add(c candidate) {
 	case !dup:
 		d.doc = place(d.doc, pl, c.b, word)
 	}
+	if !placed && note == "" {
+		d.severityLost(c, where, stated)
+	}
+	value, options := entryPlaces(pl)
+	c.lost(d.out, where, value, options)
 	d.seen[c.b.Key] = c
 	d.out.Shipped = append(d.out.Shipped, Shipped{Rule: c.rule, Binding: c.b, File: file, Written: word})
+}
+
+// entryPlaces says whether a placement has a place for an entry's value and for its options.
+func entryPlaces(pl model.Placement) (value, options bool) {
+	if pl.Shape == model.ShapeList {
+		return false, pl.OptionsAt != ""
+	}
+	bare := pl.Value == "" && pl.Options == "" && !pl.OptionsTop && pl.Severity == "" && pl.Key == ""
+	return bare || pl.Value != "", pl.OptionsTop || pl.Options != ""
+}
+
+// lost notes the value and the options of a written entry that the writer has no place for.
+func (c candidate) lost(out *Generated, where string, value, options bool) {
+	if c.b.Value != nil && !value {
+		c.noteOn(out, "the value", where+": the value is not written: the preset has no place for it")
+	}
+	if len(c.b.Options) > 0 && !options {
+		c.noteOn(out, "the options", where+": the options are not written: the preset has no place for them")
+	}
+}
+
+// severityLost notes the level of a written entry that is in no file, where the entry reads as other than stated
+// without it: an entry with no level written fails as an error.
+func (d *toolDoc) severityLost(c candidate, where, word string) {
+	warns := c.trial && d.ad.Severities.Warning != ""
+	// An error that is not written is read as the adapter's default, which may be weaker.
+	weaker := d.ad.Severities.Default != "" && !d.isError(d.ad.Severities.Default)
+	if !warns && (c.b.Severity == "" || c.b.Severity == model.SeverityError && !weaker) {
+		return
+	}
+	part, why := "the severity", "the preset has no place for it"
+	if c.trial {
+		part = "the warning level"
+	}
+	pl := d.ad.Preset.Placement
+	if d.ad.Severities.Form == model.SeverityTable && (pl.SeverityTable == "" || pl.SeverityItem.Shape == "") {
+		part, why = "the severity table", "no severity table is written: the adapter gives no shape for its items"
+	}
+	if word == "" {
+		word = string(c.b.Severity)
+	}
+	c.noteOn(d.out, part, fmt.Sprintf("%s: the level %s is not written: %s", where, word, why))
 }
 
 // protoKey is the one key a JS object literal does not make a property of.
@@ -358,10 +439,6 @@ func (d *toolDoc) tabled(c candidate, word string) string {
 		return ""
 	}
 	if pl.SeverityTable == "" || pl.SeverityItem.Shape == "" {
-		if !d.noted {
-			d.noted = true
-			d.out.Notes = append(d.out.Notes, c.b.Tool+": no severity table is written: the adapter gives no shape for its items")
-		}
 		return ""
 	}
 	if !d.isError(word) {
@@ -444,6 +521,9 @@ func severityWord(s model.SeverityScale, c candidate) (word, note string) {
 			}
 			return l.Name, ""
 		}
+	}
+	if c.b.Severity == "" && c.trial {
+		return "", noWarning
 	}
 	if c.b.Severity == "" || len(s.Levels) == 0 {
 		return "", ""

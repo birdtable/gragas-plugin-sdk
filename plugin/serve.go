@@ -118,7 +118,7 @@ func isNull(v json.RawMessage) bool { return string(bytes.TrimSpace(v)) == "null
 // dispatch decodes the body of op, calls the operation and finishes its answer.
 func dispatch(op wire.Op, body json.RawMessage, impl Plugin) wire.Response {
 	if !slices.Contains(wire.Ops(), op) {
-		return fail(&wire.Error{Code: wire.CodeUnsupported, Message: msg("the operation %q is not one of contract 3", []any{string(op)})})
+		return fail(&wire.Error{Code: wire.CodeUnsupported, Message: msg("the operation %q is not one of contract 4", []any{string(op)})})
 	}
 	switch op {
 	case wire.OpPlan:
@@ -129,10 +129,14 @@ func dispatch(op wire.Op, body json.RawMessage, impl Plugin) wire.Response {
 		return run(op, body, impl.Findings, checkFindings, finishFindings)
 	case wire.OpRank:
 		return run(op, body, impl.Rank, checkRank, finishRank)
-	case wire.OpMerge:
-		return run(op, body, impl.Merge, checkMerge, finishMerge)
+	case wire.OpBuild:
+		return run(op, body, impl.Build, checkBuild, finishBuild)
+	case wire.OpCompare:
+		return run(op, body, impl.Compare, checkCompare, finishCompare)
+	case wire.OpReport:
+		return run(op, body, impl.Report, checkReport, finishReport)
 	default:
-		return run(op, body, impl.Preset, checkPreset, finishPreset)
+		return run(op, body, impl.Comments, checkComments, finishComments)
 	}
 }
 
@@ -188,9 +192,9 @@ func codeFor(op wire.Op, round int, err error) *wire.Error {
 	switch e.Code {
 	case wire.CodeUnsupported, wire.CodeBug:
 	case wire.CodeUnreadable:
-		valid = op == wire.OpEntries || op == wire.OpFindings || (op == wire.OpPlan && round > 0)
+		valid = op != wire.OpRank && op != wire.OpBuild && (op != wire.OpPlan || round > 0)
 	case wire.CodeRefused:
-		valid = op == wire.OpPlan || op == wire.OpPreset || op == wire.OpMerge
+		valid = op == wire.OpPlan || op == wire.OpBuild
 	default:
 		valid = false
 	}
@@ -201,6 +205,9 @@ func codeFor(op wire.Op, round int, err error) *wire.Error {
 		return bug("", "the plugin answered %q in %s, which is not valid there: %s", string(e.Code), op, e.Message)
 	}
 	out := *e
+	if why := refusalFault(op, e); why != "" {
+		return bug("", "the refusals of the plugin's error in %s: the list %s", op, why)
+	}
 	out.Message = clip(out.Message, 2048, "an error with no message")
 	if _, err := pointer.Parse(out.Path); err != nil {
 		return bug("", "the plugin's error has the path %q, which is not a JSON pointer (%v): the engine refuses it", e.Path, err)
@@ -309,94 +316,11 @@ func checkRank(r *wire.RankRequest, body json.RawMessage) *wire.Error {
 	return nil
 }
 
-func checkMerge(r *wire.MergeRequest, body json.RawMessage) *wire.Error {
-	if e := missing(body, "", "tool_version", "preset"); e != nil {
-		return e
-	}
-	if len(r.Preset) > 16 || len(r.Project) > 16 {
-		return bug("/preset", "a merge is asked for at most 16 preset files and 16 project files")
-	}
-	if e := checkVersion(r.ToolVersion); e != nil {
-		return e
-	}
-	return checkPresetEntries(r.Entries, body)
-}
-
-func finishMerge(_ *wire.MergeRequest, r *wire.MergeResponse) *wire.Error {
-	if len(r.Notes) > 100 {
-		return bug("/notes", "a merge answers at most 100 notes")
-	}
-	for i, n := range r.Notes {
-		if len(n) > 1024 {
-			return bug(fmt.Sprintf("/notes/%d", i), "a note of a merge is at most 1024 bytes")
-		}
-	}
-	if !r.Merged {
-		if len(r.Files) > 0 {
-			return bug("/files", "a merge that says it merged nothing carries files")
-		}
-		return nil
-	}
-	if len(r.Files) == 0 || len(r.Files) > 16 {
-		return bug("/files", "a merge that merged answers 1 to 16 files")
-	}
-	for i, f := range r.Files {
-		if f.Path == "" || len(f.Path) > 4096 {
-			return bug(fmt.Sprintf("/files/%d/path", i), "a merged file's path is 1 to 4096 bytes")
-		}
-	}
-	slices.SortStableFunc(r.Files, func(a, b wire.PresetFile) int { return strings.Compare(a.Path, b.Path) })
-	for i := 1; i < len(r.Files); i++ {
-		if r.Files[i].Path == r.Files[i-1].Path {
-			return bug("/files", "the merged file %q is answered twice", r.Files[i].Path)
-		}
-	}
-	return nil
-}
-
-func checkPreset(r *wire.PresetRequest, body json.RawMessage) *wire.Error {
-	if e := missing(body, "", "tool_version", "entries", "inputs"); e != nil {
-		return e
-	}
-	if e := checkVersion(r.ToolVersion); e != nil {
-		return e
-	}
-	return checkPresetEntries(r.Entries, body)
-}
-
-// checkPresetEntries holds the entries of a preset or a merge request to their shape.
-func checkPresetEntries(entries []wire.PresetEntry, body json.RawMessage) *wire.Error {
-	if len(entries) > maxEntries {
-		return bug("/entries", "a request holds at most %d entries", maxEntries)
-	}
-	var raws struct {
-		Entries []json.RawMessage `json:"entries"`
-	}
-	if err := json.Unmarshal(body, &raws); err != nil {
-		return bug("/entries", "the entries do not read: %v", err)
-	}
-	for i, raw := range raws.Entries {
-		if e := missing(raw, fmt.Sprintf("/entries/%d", i), "key", "target", "trial", "rules"); e != nil {
-			return e
-		}
-	}
-	for i, en := range entries {
-		if len(en.Rules) == 0 {
-			return bug(fmt.Sprintf("/entries/%d/rules", i), "an entry names no rule")
-		}
-		if e := unknownTarget(en.Target); e != nil {
-			e.Path = fmt.Sprintf("/entries/%d/target", i)
-			return e
-		}
-	}
-	return nil
-}
-
 // unknownTarget is the unsupported answer for a target the contract does not name, and nil for one it does. A
 // target the plugin knows but does not serve is the plugin's to answer.
 func unknownTarget(t wire.Target) *wire.Error {
 	if slices.Contains(wire.Targets(), t) {
 		return nil
 	}
-	return &wire.Error{Code: wire.CodeUnsupported, Message: msg("the target %q is not one of contract 3", []any{string(t)}), Path: "/target"}
+	return &wire.Error{Code: wire.CodeUnsupported, Message: msg("the target %q is not one of contract 4", []any{string(t)}), Path: "/target"}
 }

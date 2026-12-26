@@ -1,5 +1,5 @@
 {
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "tool",
   "name": "gitleaks",
@@ -12,7 +12,7 @@
   "provides": [
     "plan",
     "findings",
-    "preset"
+    "build"
   ],
   "delivery": "place",
   "extends": false,
@@ -28,11 +28,6 @@
     }
   ],
   "wasm": "sha256:abababababababababababababababababababababababababababababababab",
-  "preset": {
-    "path": "gitleaks.toml",
-    "inputs": [],
-    "mark": true
-  },
   "place": [
     "gitleaks.toml"
   ],
@@ -42,5 +37,12 @@
       "--config",
       "{file}"
     ]
+  },
+  "build": {
+    "names": [
+      "gitleaks.toml"
+    ],
+    "inputs": [],
+    "mark": true
   }
 }

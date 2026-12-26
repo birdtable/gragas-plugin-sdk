@@ -1,5 +1,5 @@
-// Package wire holds the types of plugin contract 3's wire: the request and response of each of the
-// five operations, as contract/v3/wire.schema.json writes them.
+// Package wire holds the types of plugin contract 4's wire: the request and response of each of the
+// eight operations, as contract/v4/wire.schema.json writes them.
 //
 // These types are hand-written to the schema's exact shapes until gragas's generator writes them;
 // its output replaces this file and the package keeps its names, so no plugin's import moves. A test holds each
@@ -25,18 +25,22 @@ type Value = json.RawMessage
 // Op is an operation of the contract.
 type Op string
 
-// The six operations.
+// The eight operations.
 const (
 	OpPlan     Op = "plan"
 	OpEntries  Op = "entries"
 	OpFindings Op = "findings"
 	OpRank     Op = "rank"
-	OpPreset   Op = "preset"
-	OpMerge    Op = "merge"
+	OpBuild    Op = "build"
+	OpCompare  Op = "compare"
+	OpReport   Op = "report"
+	OpComments Op = "comments"
 )
 
 // Ops are the operations in the order the contract names them.
-func Ops() []Op { return []Op{OpPlan, OpEntries, OpFindings, OpRank, OpPreset, OpMerge} }
+func Ops() []Op {
+	return []Op{OpPlan, OpEntries, OpFindings, OpRank, OpBuild, OpCompare, OpReport, OpComments}
+}
 
 // Target is the kind of file a rule applies to.
 type Target string
@@ -139,8 +143,8 @@ type Error struct {
 	Code    Code   `json:"code"`
 	Message string `json:"message"`
 	Path    string `json:"path,omitempty"`
-	// Refusals is every refusal of a preset, the first of them the one Message and Path name. Only with
-	// CodeRefused, of the preset op, and only to an engine whose request has the feature refusal-list. A pointer,
+	// Refusals is every refusal of a build, the first of them the one Message and Path name. Only with
+	// CodeRefused, of the build op, and only to an engine whose request has the feature refusal-list. A pointer,
 	// so that two errors stay comparable.
 	Refusals *[]Refusal `json:"refusals,omitempty"`
 }
@@ -248,6 +252,8 @@ type Run struct {
 // Read is a step that reads the files a glob names, below the config set.
 type Read struct {
 	Glob string `json:"glob"`
+	// Names asks for the paths of what matches, not their bytes. Only to an engine with the feature read-names.
+	Names bool `json:"names,omitempty"`
 }
 
 // Step is one step of a plan: a run or a read, one of the two.
@@ -293,6 +299,12 @@ func (s *Step) UnmarshalJSON(in []byte) error {
 	return fmt.Errorf("a step has the kind %q, want run or read", k.Kind)
 }
 
+// LeftOut is how many paths a read with names left out, and in how many folders.
+type LeftOut struct {
+	Paths   int `json:"paths"`
+	Folders int `json:"folders"`
+}
+
 // Result is what a step gave, as the engine hands it back in Have. Exit, Stdout, Stderr and Cut are those of a
 // run; Files are those a run collected or a read found.
 type Result struct {
@@ -304,6 +316,9 @@ type Result struct {
 	Stderr *Bytes `json:"stderr,omitempty"`
 	Cut    *bool  `json:"cut,omitempty"`
 	Files  []File `json:"files"`
+	// Paths is what a read with names matched, and LeftOut how much more there was than Paths holds.
+	Paths   []string `json:"paths,omitempty"`
+	LeftOut *LeftOut `json:"left_out,omitempty"`
 }
 
 // Gathered is what the engine has gathered when it calls plan, entries or findings: the tool's version, the
@@ -314,7 +329,7 @@ type Gathered struct {
 	Scratch     string   `json:"scratch,omitempty"`
 	Config      []Config `json:"config"`
 	// ConfigPath is the path of the one of Config the tool is told to load; the order of Config means nothing.
-	// Sent only to a plugin that needs preset-files. The declarative package does not read it.
+	// The declarative package does not read it.
 	ConfigPath string   `json:"config_path,omitempty"`
 	Have       []Result `json:"have"`
 }
@@ -332,6 +347,9 @@ type PlanRequest struct {
 type PlanResponse struct {
 	Steps []Step `json:"steps"`
 	Final bool   `json:"final"`
+	// Independent says the run steps of this round may run side by side: they don't look at each other's files, no
+	// two place one path and none collects files.
+	Independent bool `json:"independent,omitempty"`
 }
 
 // EntriesRequest asks for the entries the tool's output and config hold.
@@ -347,6 +365,21 @@ type Entry struct {
 	Severity Severity `json:"severity,omitempty"`
 	Value    Value    `json:"value,omitempty"`
 	Options  Value    `json:"options,omitempty"`
+	Except   []Except `json:"except,omitempty"`
+}
+
+// Except is where an entry is set otherwise for some files: its files by Files or by Outside, one of the two,
+// and On. A Partial one, which the engine does not judge, says At, the setting's place. Only to an engine with
+// the feature entry-except.
+type Except struct {
+	Files    []string `json:"files,omitempty"`
+	Outside  []string `json:"outside,omitempty"`
+	On       *bool    `json:"on,omitempty"`
+	Severity Severity `json:"severity,omitempty"`
+	Value    Value    `json:"value,omitempty"`
+	Options  Value    `json:"options,omitempty"`
+	Partial  bool     `json:"partial,omitempty"`
+	At       string   `json:"at,omitempty"`
 }
 
 // EntriesResponse is the entries, sorted by key, each key once.
@@ -377,6 +410,8 @@ type FindingsResponse struct {
 	Ran      bool      `json:"ran"`
 	Why      string    `json:"why,omitempty"`
 	Findings []Finding `json:"findings"`
+	// Read is the fixtures the run read. Only to an engine with the feature files-read.
+	Read []string `json:"read,omitzero"`
 }
 
 // Pair is one value of the preset and the value found, to be ranked.
@@ -398,7 +433,7 @@ type RankResponse struct {
 	Words []Word `json:"words"`
 }
 
-// PresetEntry is one entry of the bindings a preset is written from.
+// PresetEntry is one entry of the bindings a build is written from.
 type PresetEntry struct {
 	Key      string   `json:"key"`
 	Target   Target   `json:"target"`
@@ -410,47 +445,6 @@ type PresetEntry struct {
 	Options Value    `json:"options,omitempty"`
 	Trial   bool     `json:"trial"`
 	Rules   []string `json:"rules"`
-}
-
-// PresetRequest asks for the tool's file, written from entries. Mark, when the manifest says mark: true, must
-// stand in the first line of every file.
-type PresetRequest struct {
-	ToolVersion string        `json:"tool_version"`
-	Mark        string        `json:"mark,omitempty"`
-	Inputs      []File        `json:"inputs"`
-	Entries     []PresetEntry `json:"entries"`
-}
-
-// PresetFile is a file of the preset: a path and its text, written byte for byte.
-type PresetFile struct {
-	Path string `json:"path"`
-	Text string `json:"text"`
-}
-
-// PresetResponse is the files, sorted by path, each once, and notes that are display only.
-type PresetResponse struct {
-	Files []PresetFile `json:"files"`
-	Notes []string     `json:"notes,omitempty"`
-}
-
-// MergeRequest asks the plugin to merge the project's own file into the preset as shipped: Preset is the files
-// of place, Project the project's own file or files, none for an empty one.
-type MergeRequest struct {
-	ToolVersion string `json:"tool_version"`
-	Preset      []File `json:"preset"`
-	Project     []File `json:"project,omitempty"`
-	// Entries is entries the project's own values complete, written into the merged file as preset writes one. Each
-	// takes the place of the preset's entry of its key. One the plugin cannot write is refused, with its path.
-	Entries []PresetEntry `json:"entries,omitempty"`
-}
-
-// MergeResponse is the merged files, sorted by path, each once. Merged false says the plugin has nothing to
-// merge, and carries no files. Notes are what a person reads of the merge: a value of the project's file that
-// weakens a rule is named in one.
-type MergeResponse struct {
-	Merged bool         `json:"merged"`
-	Files  []PresetFile `json:"files,omitempty"`
-	Notes  []string     `json:"notes,omitempty"`
 }
 
 // Request is the envelope of a call: the contract number, the features the engine has, the operation and its

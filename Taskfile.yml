@@ -181,7 +181,7 @@ tasks:
     desc: A contract document off by one number, and one with a feature the SDK lacks, are each red in the contract check, with the two values
     cmds:
       - cmd: |
-          for p in "gragas-off-by-one:the SDK is written for 3, the pinned gragas speaks 1" "gragas-extra-feature:the SDK has [cache-vars, off-entries, pair-trees, preset-files, refusal-list, tool-baseline, waive-rule], the pinned gragas has [cache-vars, off-entries, pair-trees, preset-files, refusal-list, streams, tool-baseline, waive-rule]"; do
+          for p in "gragas-off-by-one:the SDK is written for 4, the pinned gragas speaks 1" "gragas-extra-feature:the SDK has [cache-vars, entry-except, files-read, off-entries, pair-trees, read-names, refusal-list, tool-baseline, waive-rule], the pinned gragas has [cache-vars, entry-except, files-read, off-entries, pair-trees, read-names, refusal-list, streams, tool-baseline, waive-rule]"; do
             f="gate/testdata/contract/${p%%:*}.json"; want="${p#*:}"
             if out="$(env -u GOFLAGS {{.GO}} run ./contract/cmd/agree < "$f" 2>&1)"; then
               echo "contract-plants: $f passed, and it must be red" >&2; exit 1

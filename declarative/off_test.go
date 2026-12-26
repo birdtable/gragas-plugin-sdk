@@ -53,7 +53,7 @@ func offLine(t *testing.T, text, key string) string {
 // Risk: a rule the rulebook leaves off is written on, at the strictest level, or a severity entry changes.
 func TestAnOffEntryIsWrittenAsTheToolsOffWordAndASeverityEntryIsUnchanged(t *testing.T) {
 	t.Parallel()
-	resp, err := offPlugin(t).Preset(wire.PresetRequest{ToolVersion: "10.13.0", Mark: "gragas:preset", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
+	resp, err := built(offPlugin(t), presetRequest{ToolVersion: "10.13.0", Mark: "gragas:preset", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
 		{Key: "no-console", Target: "source", Off: true, Rules: []string{"ts.a.1"}},
 		{Key: "eqeqeq", Target: "source", Severity: "error", Rules: []string{"ts.b.1"}},
 		{Key: "no-var", Target: "source", Severity: "warning", Rules: []string{"ts.c.1"}},
@@ -80,7 +80,7 @@ func TestAnOffEntryIsWrittenAsTheToolsOffWordAndASeverityEntryIsUnchanged(t *tes
 // warning level.
 func TestAnOffTrialEntryIsOffAndNotAWarning(t *testing.T) {
 	t.Parallel()
-	resp, err := offPlugin(t).Preset(wire.PresetRequest{ToolVersion: "10.13.0", Mark: "gragas:preset", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
+	resp, err := built(offPlugin(t), presetRequest{ToolVersion: "10.13.0", Mark: "gragas:preset", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
 		{Key: "no-console", Target: "source", Off: true, Trial: true, Rules: []string{"ts.a.1"}},
 	}})
 	if err != nil {
@@ -95,7 +95,7 @@ func TestAnOffTrialEntryIsOffAndNotAWarning(t *testing.T) {
 // preset is refused at the severity, with the entry's key in the message.
 func TestAnEntryThatIsOffAndHasASeverityIsRefusedNamingTheKey(t *testing.T) {
 	t.Parallel()
-	_, err := offPlugin(t).Preset(wire.PresetRequest{ToolVersion: "10.13.0", Mark: "gragas:preset", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
+	_, err := built(offPlugin(t), presetRequest{ToolVersion: "10.13.0", Mark: "gragas:preset", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
 		presetEntry("eqeqeq", "source", "error", "ts.b.1"),
 		{Key: "no-console", Target: "source", Severity: "error", Off: true, Rules: []string{"ts.a.1"}},
 	}})
@@ -109,7 +109,7 @@ func TestAnEntryThatIsOffAndHasASeverityIsRefusedNamingTheKey(t *testing.T) {
 // so the preset is refused naming the key, never written with the entry on.
 func TestAnOffEntryOfAToolWithNoOffWordIsRefused(t *testing.T) {
 	t.Parallel()
-	_, err := newPlugin(t, "testdata/bridge/plain.yaml").Preset(wire.PresetRequest{ToolVersion: "2.3.0", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
+	_, err := built(newPlugin(t, "testdata/bridge/plain.yaml"), presetRequest{ToolVersion: "2.3.0", Inputs: []wire.File{}, Entries: []wire.PresetEntry{
 		{Key: "no-eval", Target: "source", Off: true, Rules: []string{"go.a.1"}},
 	}})
 	e, ok := err.(*wire.Error)

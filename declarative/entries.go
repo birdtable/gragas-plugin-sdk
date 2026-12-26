@@ -2,6 +2,7 @@ package declarative
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,15 +17,14 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// This file is the step from a wire preset request to what the moved writer takes, with Plugin and New. The package's
+// This file is the step from a wire build request to what the moved writer takes, with Plugin and New. The package's
 // other new files are plan.go (Plan), entries_read.go (Entries and Findings) and rank.go (Rank); everything else is moved
 // from gragas, and SOURCE lists it. gragas's Generate reads a rulebook's bindings; a plugin is handed entries
-// (wire.PresetEntry), one for each key and target, each naming the rules that hold it. candidates turns each into the
-// candidate generateTool writes, and Preset writes the files.
+// (wire.BuildEntry), one for each key and target, each naming the rules that hold it. candidates turns each into the
+// candidate generateTool writes, and Build writes the files.
 
 // Plugin is a plugin whose operations are read from one adapter document, a tool's rules as a flat list: the
-// declarative plugin of the plugin contract. It provides all six operations: plan, entries, findings, rank, preset and merge, the last by the JSON merge of
-// go-files (merge.go).
+// declarative plugin of the plugin contract. It provides plan, entries, findings, rank and build
 type Plugin struct {
 	plugin.Unsupported
 	ad model.Adapter
@@ -64,50 +64,113 @@ func New(data []byte) (*Plugin, error) {
 	return &Plugin{ad: ad}, nil
 }
 
-// Preset writes the tool's preset from the request's entries: each entry is a binding of the tool, written as
-// gragas writes a rulebook's, and the request's mark stands in place of the generated mark in the first line of each
-// file (render takes it as a parameter). An adapter that names a settings input (preset.settings) is written from that input, which the request
-// carries in inputs; a request without it is refused.
-func (p *Plugin) Preset(req wire.PresetRequest) (wire.PresetResponse, error) {
+// Build writes the tool's file from the entries of one package at the repository's root: each entry is a binding of
+// the tool, written as gragas writes a rulebook's, and the request's mark stands in place of the generated mark in
+// the first line of each file (render takes it as a parameter). An adapter that names a settings input
+// (preset.settings) is written from that input, which the request carries in inputs; a request without it is
+// refused.
+//
+// It writes no more than that: more than one package, a project's own files and its decisions on rules are
+// refused, and an entry held to some files is not written and stands in not_done.
+func (p *Plugin) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if why := p.markFault(req.Mark); why != "" {
-		return wire.PresetResponse{}, plugin.Refusedf("/mark", "the mark %s", why)
+		return wire.BuildResponse{}, plugin.Refusedf("/mark", "the mark %s", why)
 	}
-	cs, notes, err := p.candidates(req.Entries)
+	if err := oneRootPackage(req); err != nil {
+		return wire.BuildResponse{}, err
+	}
+	cs, notDone, err := p.candidates(req.Packages[0].Entries)
 	if err != nil {
-		return wire.PresetResponse{}, err
+		return wire.BuildResponse{}, err
 	}
 	out := Generated{Mark: req.Mark}
 	if st := p.ad.Preset.Settings; st != nil {
 		i := slices.IndexFunc(req.Inputs, func(f wire.File) bool { return f.Path == st.File })
 		if i < 0 {
-			return wire.PresetResponse{}, plugin.Refusedf("/inputs", "the preset is written from the input %s, and the request carries none by that path", st.File)
+			return wire.BuildResponse{}, plugin.Refusedf("/inputs", "the preset is written from the input %s, and the request carries none by that path", st.File)
 		}
 		if err := generateSettings(&out, p.ad, cs, req.Inputs[i].Data.Data); err != nil {
-			return wire.PresetResponse{}, plugin.Refusedf(fmt.Sprintf("/inputs/%d", i), "%v", err)
+			return wire.BuildResponse{}, plugin.Refusedf(fmt.Sprintf("/inputs/%d", i), "%v", err)
 		}
 	} else {
 		generateTool(&out, p.ad, cs)
 	}
-	resp := wire.PresetResponse{Notes: append(notes, out.Notes...)}
-	slices.Sort(resp.Notes)
+	for _, note := range out.Notes {
+		n := noted(note, cs)
+		if part := out.part[note]; part != "" {
+			n.What = part
+		}
+		notDone = append(notDone, n)
+	}
+	slices.SortStableFunc(notDone, func(a, b wire.NotDone) int {
+		return cmp.Or(strings.Compare(a.Rule, b.Rule), strings.Compare(a.Why, b.Why))
+	})
+	resp := wire.BuildResponse{NotDone: notDone}
 	for _, f := range out.Files {
-		resp.Files = append(resp.Files, wire.PresetFile{Path: f.File.Path, Text: string(f.File.Data)})
+		resp.Files = append(resp.Files, wire.BuiltFile{Path: f.File.Path, Text: string(f.File.Data), Role: wire.RoleBuilt})
 	}
 	return resp, nil
 }
 
-// candidates are the entries as the candidates the moved writer takes, one for each, and the notes of those not
-// shipped. An entry of a target the tool does not cover is not shipped, as in gragas's collect. A value that is not
-// JSON and options that are not an object are refused at their pointer.
-func (p *Plugin) candidates(entries []wire.PresetEntry) ([]candidate, []string, error) {
+// entryLeftOut is what of not_done for an entry that is in no file.
+const entryLeftOut = "the entry"
+
+// oneRootPackage refuses what this plugin cannot build from.
+func oneRootPackage(req wire.BuildRequest) error {
+	switch {
+	case len(req.Packages) != 1 || req.Packages[0].Folder != "":
+		return plugin.Refusedf("/packages", "this plugin builds one package, at the repository's root")
+	case len(req.Own) > 0:
+		return plugin.Refusedf("/own/0", "this plugin takes no file of the project's own: %s", req.Own[0].Path)
+	case len(req.LeftOut) > 0:
+		return plugin.Refusedf("/left_out/0", "this plugin cannot leave a rule out")
+	case len(req.Level) > 0:
+		return plugin.Refusedf("/level/0", "this plugin cannot give a rule another level")
+	case len(req.Changed) > 0:
+		return plugin.Refusedf("/changed/0", "this plugin cannot give a rule another value")
+	case len(req.Shown) > 0:
+		return plugin.Refusedf("/shown/0", "this plugin shows no file")
+	case req.StandsAt != "":
+		return plugin.Refusedf("/stands_at", "this plugin's files stand where the engine places them")
+	}
+	return nil
+}
+
+// noted is a note of the writer, "<rule>: <why>", as what is not done. A note of the tool as a whole stands at the
+// first entry's rule, so that it is not lost.
+func noted(note string, cs []candidate) wire.NotDone {
+	rule, why, _ := strings.Cut(note, ": ")
+	has := func(c candidate) bool { return string(c.rule) == rule || slices.Contains(c.also, model.RuleID(rule)) }
+	if !slices.ContainsFunc(cs, has) && len(cs) > 0 {
+		rule, why = string(cs[0].rule), note
+	}
+	return wire.NotDone{Rule: rule, What: entryLeftOut, Why: why}
+}
+
+// candidates are the entries as the candidates the moved writer takes, one for each, and what is not done of those
+// not shipped: an entry of a target the tool does not cover, as in gragas's collect, and one held to some files. A
+// value that is not JSON and options that are not an object are refused at their pointer.
+func (p *Plugin) candidates(entries []wire.BuildEntry) ([]candidate, []wire.NotDone, error) {
 	var cs []candidate
-	var notes []string
+	var notDone []wire.NotDone
 	for i, e := range entries {
-		at := fmt.Sprintf("/entries/%d", i)
+		at := fmt.Sprintf("/packages/0/entries/%d", i)
 		rule := model.RuleID(e.Rules[0])
+		var also []model.RuleID
+		for _, r := range e.Rules[1:] {
+			also = append(also, model.RuleID(r))
+		}
 		target := model.TargetType(e.Target)
 		if !slices.Contains(p.ad.Targets, target) {
-			notes = append(notes, fmt.Sprintf("%s: %s %s %s is not shipped: the tool does not cover that target", rule, p.ad.Tool, target, e.Key))
+			for _, r := range e.Rules {
+				notDone = append(notDone, wire.NotDone{Rule: r, What: entryLeftOut, Why: fmt.Sprintf("%s %s %s is not shipped: the tool does not cover that target", p.ad.Tool, target, e.Key)})
+			}
+			continue
+		}
+		if len(e.Files) > 0 || len(e.Exempt) > 0 {
+			for _, r := range e.Rules {
+				notDone = append(notDone, wire.NotDone{Rule: r, What: entryLeftOut, Why: fmt.Sprintf("%s %s %s is held to some files, and this plugin writes one file for them all", p.ad.Tool, target, e.Key)})
+			}
 			continue
 		}
 		severity := model.Severity(e.Severity)
@@ -139,9 +202,9 @@ func (p *Plugin) candidates(entries []wire.PresetEntry) ([]candidate, []string, 
 			}
 		}
 		b := model.Binding{Tool: p.ad.Tool, Target: target, Key: e.Key, Value: value, Options: options, Severity: severity}
-		cs = append(cs, candidate{rule: rule, trial: e.Trial, b: b})
+		cs = append(cs, candidate{rule: rule, also: also, trial: e.Trial, b: b})
 	}
-	return cs, notes, nil
+	return cs, notDone, nil
 }
 
 // decode is a wire value in the forms the writers take: nil, bool, string, int64 where the number is whole and
