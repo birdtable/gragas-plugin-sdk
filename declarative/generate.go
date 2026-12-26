@@ -388,7 +388,9 @@ func (c candidate) lost(out *Generated, where string, value, options bool) {
 // without it: an entry with no level written fails as an error.
 func (d *toolDoc) severityLost(c candidate, where, word string) {
 	warns := c.trial && d.ad.Severities.Warning != ""
-	if !warns && (c.b.Severity == "" || c.b.Severity == model.SeverityError) {
+	// An error that is not written is read as the adapter's default, which may be weaker.
+	weaker := d.ad.Severities.Default != "" && !d.isError(d.ad.Severities.Default)
+	if !warns && (c.b.Severity == "" || c.b.Severity == model.SeverityError && !weaker) {
 		return
 	}
 	part, why := "the severity", "the preset has no place for it"

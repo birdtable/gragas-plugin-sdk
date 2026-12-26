@@ -85,3 +85,25 @@ func TestATrialWithNoSeverityOnAToolWithNoWarningIsSaid(t *testing.T) {
 		t.Errorf("not done = %+v, want the warning level of go.a.1", got.NotDone)
 	}
 }
+
+// TestAStatedErrorIsSaidWhereTheDefaultIsWeaker: an entry with no level written reads as the adapter's default.
+func TestAStatedErrorIsSaidWhereTheDefaultIsWeaker(t *testing.T) {
+	t.Parallel()
+	plain := string(read(t, "testdata/bridge/plain.yaml"))
+	head, rest, _ := strings.Cut(plain, "  placement:\n")
+	_, tail, _ := strings.Cut(rest, "  wiring:\n")
+	doc := head + "  placement:\n    shape: object\n    each: /rules\n  wiring:\n" + tail
+	doc = strings.Replace(doc, "  warning: warn\n", "  warning: warn\n  default: warn\n", 1)
+	p, err := declarative.New([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := presetEntry("a", "source", "error", "go.a.1")
+	got, err := p.Build(rootBuild(presetRequest{ToolVersion: "2.3.0", Mark: "m", Entries: []wire.PresetEntry{e}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(got.NotDone, func(n wire.NotDone) bool { return n.Rule == "go.a.1" && n.What == "the severity" }) {
+		t.Errorf("not done = %+v, want the severity of go.a.1", got.NotDone)
+	}
+}
