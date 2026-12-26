@@ -161,7 +161,7 @@ func TestAnAnswerTheEngineWouldRefuseIsABugThatSaysWhy(t *testing.T) {
 		"a severity of its own": {dup{entries: []wire.Entry{{Key: "k", On: true, Severity: "fatal"}}}, req("entries", `{"target":"source",`+gathered+`}`), `the severity \"fatal\"`},
 		"a finding severity":    {dup{findings: []wire.Finding{{Key: "k", Message: "m", Severity: "fatal"}}}, req("findings", `{"fixtures":[],`+gathered+`}`), `the severity \"fatal\"`},
 		"no mark":               {dup{files: []wire.BuiltFile{{Path: "a", Text: "no mark here\n", Role: wire.RoleBuilt}}}, req("build", bld("gragas:m", ``)), `does not hold the mark`},
-		"no file":               {dup{}, req("build", bld("", ``)), `at least one file`},
+		"no file":               {dup{}, req("build", bld("", ``)), `1 to 10000 files`},
 		"an empty message":      {dup{findings: []wire.Finding{{Key: "k"}}}, req("findings", `{"fixtures":[],`+gathered+`}`), `has a message`},
 	} {
 		out, _, e := call(t, c.impl, c.req)
@@ -280,7 +280,7 @@ func TestAFieldItDoesNotKnowIsIgnored(t *testing.T) {
 	body := `{"target":"source",` + withStdout("max-len=300\n") + `}`
 	base, _, _ := call(t, tidy{}, req("entries", body))
 	for name, r := range map[string]string{
-		"in the envelope": `{"contract":3,"features":[],"op":"entries","new":true,"body":` + body + `}`,
+		"in the envelope": `{"contract":4,"features":[],"op":"entries","new":true,"body":` + body + `}`,
 		"in the body":     req("entries", strings.Replace(body, `{"target"`, `{"newer":[1],"target"`, 1)),
 		"in an item":      req("entries", strings.Replace(body, `"round":1`, `"round":1,"note":"x"`, 1)),
 	} {
