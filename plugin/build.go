@@ -2,6 +2,8 @@ package plugin
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -21,6 +23,14 @@ const (
 	maxPath         = 4096
 	maxPackages     = 10000
 	maxBuildRefused = 100
+	maxRule         = 128
+	maxName         = 256
+	maxAt           = 1024
+	maxKey          = 512
+	maxRules        = 4096
+	maxKeys         = 1024
+	maxFolders      = 10000
+	maxLine         = 100000000
 )
 
 func checkBuild(r *wire.BuildRequest, body json.RawMessage) *wire.Error {
@@ -41,7 +51,39 @@ func checkBuild(r *wire.BuildRequest, body json.RawMessage) *wire.Error {
 			return bug(fmt.Sprintf("/level/%d/level", i), "the level %q is not report or warn", string(l.Level))
 		}
 	}
+	if e := checkDecisions(body); e != nil {
+		return e
+	}
 	return checkPackages(r.Packages, body)
+}
+
+// checkDecisions holds the items of a build's four lists of decisions to their required members.
+func checkDecisions(body json.RawMessage) *wire.Error {
+	var lists map[string]json.RawMessage
+	if err := json.Unmarshal(body, &lists); err != nil {
+		return bug("", "the body does not read: %v", err)
+	}
+	change := []string{"rule", "key", "target", "value", "folders"}
+	for _, l := range []struct {
+		name    string
+		members []string
+	}{
+		{"left_out", []string{"rule", "folders", "until"}},
+		{"level", []string{"rule", "level", "folders"}},
+		{"changed", change},
+		{"shown", change},
+	} {
+		var items []json.RawMessage
+		if err := json.Unmarshal(lists[l.name], &items); err != nil {
+			return bug("/"+l.name, "%s is not a list: %v", l.name, err)
+		}
+		for i, item := range items {
+			if e := missing(item, fmt.Sprintf("/%s/%d", l.name, i), l.members...); e != nil {
+				return e
+			}
+		}
+	}
+	return nil
 }
 
 func checkCompare(r *wire.CompareRequest, body json.RawMessage) *wire.Error {
@@ -117,13 +159,37 @@ func checkPackages(packages []wire.BuildPackage, body json.RawMessage) *wire.Err
 	return nil
 }
 
-// pathLength is why path is not of the length a path of an answer has, "" when it is.
-func pathLength(path string) string {
-	if path == "" || len(path) > maxPath {
+// pathFault is why path is not a path of an answer, "" when it is: of the schema's length, from a folder and never above it.
+func pathFault(path string) string {
+	switch {
+	case path == "" || len(path) > maxPath:
 		return "a path is 1 to 4096 bytes"
+	case strings.HasPrefix(path, "/"):
+		return "a path is not absolute"
+	case slices.Contains(strings.Split(path, "/"), ".."):
+		return "a path holds no .."
 	}
 	return ""
 }
+
+// textIn is whether s is of least to most bytes.
+func textIn(s string, least, most int) bool { return len(s) >= least && len(s) <= most }
+
+// textsIn is whether list holds at most n texts, each of least to most bytes.
+func textsIn(list []string, n, least, most int) bool {
+	return len(list) <= n && !slices.ContainsFunc(list, func(s string) bool { return !textIn(s, least, most) })
+}
+
+// foldersFault is the bug of a list of folders over the schema's caps.
+func foldersFault(at string, folders []string) *wire.Error {
+	if !textsIn(folders, maxFolders, 0, maxPath) {
+		return bug(at+"/folders", "at most %d folders, each of at most %d bytes", maxFolders, maxPath)
+	}
+	return nil
+}
+
+// lineFault is whether either line is one the schema does not take.
+func lineFault(line, end int) bool { return min(line, end) < 0 || max(line, end) > maxLine }
 
 // finishBuild sorts the files by path and writes each list as a list. A path stands once, also by case, and the
 // mark, when the request names one, stands in the first line of each built file.
@@ -137,8 +203,11 @@ func finishBuild(req *wire.BuildRequest, r *wire.BuildResponse) *wire.Error {
 	seen := map[string]bool{}
 	for i, f := range r.Files {
 		at := fmt.Sprintf("/files/%d", i)
-		if why := pathLength(f.Path); why != "" {
+		if why := pathFault(f.Path); why != "" {
 			return bug(at+"/path", "%s", why)
+		}
+		if !textIn(f.Folder, 0, maxPath) {
+			return bug(at+"/folder", "a folder is at most %d bytes", maxPath)
 		}
 		folded := strings.ToLower(f.Path)
 		if seen[folded] {
@@ -155,23 +224,43 @@ func finishBuild(req *wire.BuildRequest, r *wire.BuildResponse) *wire.Error {
 	slices.SortStableFunc(r.Files, func(a, b wire.BuiltFile) int { return strings.Compare(a.Path, b.Path) })
 	r.Requires, r.Lines, r.NotDone = list(r.Requires), list(r.Lines), list(r.NotDone)
 	for i, q := range r.Requires {
-		if q.Name == "" || len(q.Rules) == 0 {
-			return bug(fmt.Sprintf("/requires/%d", i), "a requirement has a name and at least one rule")
+		at := fmt.Sprintf("/requires/%d", i)
+		switch {
+		case !textIn(q.Name, 1, maxName):
+			return bug(at+"/name", "a requirement has a name of 1 to %d bytes", maxName)
+		case len(q.Rules) == 0 || !textsIn(q.Rules, maxRules, 0, maxRule):
+			return bug(at+"/rules", "a requirement names 1 to %d rules, each of at most %d bytes", maxRules, maxRule)
 		}
 	}
 	for i, l := range r.Lines {
 		at := fmt.Sprintf("/lines/%d", i)
-		if why := pathLength(l.File); why != "" {
+		if why := pathFault(l.File); why != "" {
 			return bug(at+"/file", "%s", why)
 		}
 		if !slices.Contains(wire.Forms(), l.Form) {
 			return bug(at+"/form", "the form %q is not string, list or module", string(l.Form))
 		}
+		switch {
+		case !textIn(l.Folder, 0, maxPath):
+			return bug(at+"/folder", "a folder is at most %d bytes", maxPath)
+		case !textIn(l.At, 0, maxAt):
+			return bug(at+"/at", "at is at most %d bytes", maxAt)
+		case !textIn(l.Target, 1, maxPath):
+			return bug(at+"/target", "a target is 1 to %d bytes", maxPath)
+		}
 	}
 	for i := range r.NotDone {
-		n := &r.NotDone[i]
-		if n.Rule == "" {
-			return bug(fmt.Sprintf("/not_done/%d/rule", i), "what is not done names its rule")
+		n, at := &r.NotDone[i], fmt.Sprintf("/not_done/%d", i)
+		switch {
+		case !textIn(n.Rule, 1, maxRule):
+			return bug(at+"/rule", "what is not done names its rule, of at most %d bytes", maxRule)
+		case n.What == "":
+			return bug(at+"/what", "what is not done says what")
+		case n.Why == "":
+			return bug(at+"/why", "what is not done says why")
+		}
+		if e := foldersFault(at, n.Folders); e != nil {
+			return e
 		}
 		n.Folders = list(n.Folders)
 		n.What, n.Why = clip(n.What, 64, ""), clip(n.Why, 1024, "")
@@ -187,14 +276,20 @@ func finishCompare(_ *wire.CompareRequest, r *wire.CompareResponse) *wire.Error 
 	r.Lines, r.Missing, r.Unread = list(r.Lines), list(r.Missing), list(r.Unread)
 	for i := range r.Lines {
 		l, at := &r.Lines[i], fmt.Sprintf("/lines/%d", i)
-		if why := pathLength(l.File); why != "" {
+		if why := pathFault(l.File); why != "" {
 			return bug(at+"/file", "%s", why)
 		}
 		if !slices.Contains(wire.Verdicts(), l.Verdict) {
 			return bug(at+"/verdict", "the verdict %q is not one of the contract", string(l.Verdict))
 		}
-		if l.Line < 0 || l.EndLine < 0 {
-			return bug(at, "a line is not below 0")
+		if lineFault(l.Line, l.EndLine) {
+			return bug(at, "a line is 0 to %d", maxLine)
+		}
+		if !textIn(l.Rule, 0, maxRule) {
+			return bug(at+"/rule", "a rule is at most %d bytes", maxRule)
+		}
+		if e := foldersFault(at, l.Folders); e != nil {
+			return e
 		}
 		for _, v := range []wire.Value{l.Ours, l.Theirs} {
 			if why := valueFault(v); why != "" {
@@ -203,11 +298,18 @@ func finishCompare(_ *wire.CompareRequest, r *wire.CompareResponse) *wire.Error 
 		}
 		l.Folders = list(l.Folders)
 	}
-	for i := range r.Missing {
+	for i, m := range r.Missing {
+		at := fmt.Sprintf("/missing/%d", i)
+		if !textIn(m.Rule, 1, maxRule) {
+			return bug(at+"/rule", "what is missing names its rule, of at most %d bytes", maxRule)
+		}
+		if e := foldersFault(at, m.Folders); e != nil {
+			return e
+		}
 		r.Missing[i].Folders = list(r.Missing[i].Folders)
 	}
 	for i := range r.Unread {
-		if why := pathLength(r.Unread[i].File); why != "" {
+		if why := pathFault(r.Unread[i].File); why != "" {
 			return bug(fmt.Sprintf("/unread/%d/file", i), "%s", why)
 		}
 		r.Unread[i].Why = clip(r.Unread[i].Why, 1024, "not read")
@@ -228,11 +330,11 @@ func finishReport(_ *wire.ReportRequest, r *wire.ReportResponse) *wire.Error {
 	r.Counts, r.Unknown = list(r.Counts), list(r.Unknown)
 	for i, c := range r.Counts {
 		at := fmt.Sprintf("/counts/%d", i)
-		if why := pathLength(c.Path); why != "" {
+		if why := pathFault(c.Path); why != "" {
 			return bug(at+"/path", "%s", why)
 		}
-		if c.Rule == "" || c.Count < 1 {
-			return bug(at, "a count names its rule and is at least 1")
+		if !textIn(c.Rule, 1, maxRule) || c.Count < 1 || c.Count > maxLine {
+			return bug(at, "a count names its rule, of at most %d bytes, and is 1 to %d", maxRule, maxLine)
 		}
 	}
 	byRuleAndPath := func(a, b wire.RuleCount) int {
@@ -245,7 +347,7 @@ func finishReport(_ *wire.ReportRequest, r *wire.ReportResponse) *wire.Error {
 		}
 	}
 	for i := range r.Unknown {
-		r.Unknown[i] = clip(r.Unknown[i], 512, "")
+		r.Unknown[i] = clipApart(r.Unknown[i], maxKey)
 	}
 	slices.Sort(r.Unknown)
 	r.Unknown = slices.Compact(r.Unknown)
@@ -260,11 +362,16 @@ func finishComments(_ *wire.CommentsRequest, r *wire.CommentsResponse) *wire.Err
 	r.Comments = list(r.Comments)
 	for i := range r.Comments {
 		c, at := &r.Comments[i], fmt.Sprintf("/comments/%d", i)
-		if why := pathLength(c.Path); why != "" {
+		if why := pathFault(c.Path); why != "" {
 			return bug(at+"/path", "%s", why)
 		}
-		if c.Line < 0 || c.EndLine < 0 {
-			return bug(at, "a line is not below 0")
+		switch {
+		case lineFault(c.Line, c.EndLine):
+			return bug(at, "a line is 0 to %d", maxLine)
+		case !textsIn(c.Keys, maxKeys, 1, maxKey):
+			return bug(at+"/keys", "at most %d keys, each of 1 to %d bytes", maxKeys, maxKey)
+		case !textsIn(c.Rules, maxRules, 0, maxRule):
+			return bug(at+"/rules", "at most %d rules, each of at most %d bytes", maxRules, maxRule)
 		}
 		c.Keys, c.Rules = list(c.Keys), list(c.Rules)
 		c.Text = clip(c.Text, 4096, "")
@@ -273,6 +380,16 @@ func finishComments(_ *wire.CommentsRequest, r *wire.CommentsResponse) *wire.Err
 		return cmp.Or(strings.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line), cmp.Compare(a.EndLine, b.EndLine))
 	})
 	return nil
+}
+
+// clipApart is clip where two long texts with one start stay two: the cut one ends in a mark of the whole.
+func clipApart(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	sum := sha256.Sum256([]byte(s))
+	mark := "~" + hex.EncodeToString(sum[:8])
+	return clip(s, n-len(mark), "") + mark
 }
 
 // list is s, or an empty list where s is nil: the contract takes no null.
