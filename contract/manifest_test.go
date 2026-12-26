@@ -64,10 +64,10 @@ func wantRefused(t *testing.T, v *validator, doc []byte, fragment string) {
 	}
 }
 
-// TestAV3JSONManifestValidatesAndAYAMLOrContract2OneIsRefused: each fixture manifest is valid by the whole schema,
+// TestAV4JSONManifestValidatesAndAYAMLOrContract2OneIsRefused: each fixture manifest is valid by the whole schema,
 // and the line of contract 2 and the YAML text are each refused. Planted failure: the schema's contract const
 // moved back to 2, or the fixture holding a member the schema lacks.
-func TestAV3JSONManifestValidatesAndAYAMLOrContract2OneIsRefused(t *testing.T) {
+func TestAV4JSONManifestValidatesAndAYAMLOrContract2OneIsRefused(t *testing.T) {
 	t.Parallel()
 	v := manifestValidator(t)
 	for _, name := range []string{"golangci-lint", "ast-grep", "gitleaks", "go-tool", "go-vet", "go-tool-located", "eslint"} {
@@ -82,7 +82,7 @@ func TestAV3JSONManifestValidatesAndAYAMLOrContract2OneIsRefused(t *testing.T) {
 	if faults, _ := v.Check(fixture(t, "contract-2.json")); len(faults) == 0 {
 		t.Error("a manifest of contract 2 is valid")
 	}
-	wantRefused(t, v, fixture(t, "contract-2.json"), "/contract: value must be 3")
+	wantRefused(t, v, fixture(t, "contract-2.json"), "/contract: value must be 4")
 	wantRefused(t, v, mutate(t, "go-vet.json", func(m map[string]any) { m["plugins"] = true }), "additional properties 'plugins' not allowed")
 }
 
@@ -122,9 +122,9 @@ func TestDeliveryIsChosenByAProjectsFile(t *testing.T) {
 	wantRefused(t, v, mutate(t, "ast-grep.json", func(m map[string]any) { m["delivery"] = "somewhere" }), "/delivery")
 }
 
-// TestPlaceDrawsOnAPresetOp: gitleaks provides preset, and its placed file is the one preset answers; an empty
+// TestPlaceDrawsOnABuildOp: gitleaks provides build, and its placed file is one build may answer; an empty
 // place is refused, since a plugin with nothing to place leaves the key out.
-func TestPlaceDrawsOnAPresetOp(t *testing.T) {
+func TestPlaceDrawsOnABuildOp(t *testing.T) {
 	t.Parallel()
 	v := manifestValidator(t)
 	wantRefused(t, v, mutate(t, "gitleaks.json", func(m map[string]any) { m["place"] = []any{} }), "/place: minItems: got 0")
@@ -194,17 +194,14 @@ func TestALocatorIsInToolsGoModAndGoSum(t *testing.T) {
 	}), "/locate: 'oneOf' failed")
 }
 
-// TestAnEslintManifestNamesWhereTheProjectsConfigImportsTheBuild: eslint's manifest holds the package locator, the
-// folder its config resolves from and the import gragas prints a line from; an import whose pointer holds an
-// expression's character, or a target with a placeholder other than {build}, is refused.
-func TestAnEslintManifestNamesWhereTheProjectsConfigImportsTheBuild(t *testing.T) {
+// TestAnEslintManifestNamesWhereItsConfigResolvesFrom: eslint's manifest holds the package locator and the folder its
+// config resolves from; a folder outside the project is refused, and so is contract 3's wiring.import, since the line
+// a project adds is one build answers.
+func TestAnEslintManifestNamesWhereItsConfigResolvesFrom(t *testing.T) {
 	t.Parallel()
 	v := manifestValidator(t)
 	wantRefused(t, v, mutate(t, "eslint.json", func(m map[string]any) {
-		m["wiring"].(map[string]any)["import"].(map[string]any)["at"] = "/extends/${x}"
-	}), "/wiring/import/at")
-	wantRefused(t, v, mutate(t, "eslint.json", func(m map[string]any) {
-		m["wiring"].(map[string]any)["import"].(map[string]any)["target"] = "{tool}"
-	}), "/wiring/import/target")
+		m["wiring"] = map[string]any{"import": map[string]any{"at": "/extends", "form": "list", "target": "{build}"}}
+	}), "/wiring")
 	wantRefused(t, v, mutate(t, "eslint.json", func(m map[string]any) { m["resolve_from"] = "../node_modules" }), "/resolve_from")
 }

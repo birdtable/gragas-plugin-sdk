@@ -1,5 +1,5 @@
 {
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "tool",
   "name": "go-tool",
@@ -14,7 +14,7 @@
     "entries",
     "findings",
     "rank",
-    "preset"
+    "build"
   ],
   "delivery": "place",
   "extends": false,

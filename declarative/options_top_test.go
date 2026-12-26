@@ -53,9 +53,9 @@ func ruleEntry(key, rule, options string) wire.PresetEntry {
 	return e
 }
 
-func presetOf(t *testing.T, p *declarative.Plugin, entries ...wire.PresetEntry) wire.PresetResponse {
+func presetOf(t *testing.T, p *declarative.Plugin, entries ...wire.PresetEntry) presetResponse {
 	t.Helper()
-	resp, err := p.Preset(wire.PresetRequest{ToolVersion: "0.51.0", Mark: "gragas:preset", Inputs: []wire.File{}, Entries: entries})
+	resp, err := built(p, presetRequest{ToolVersion: "0.51.0", Mark: "gragas:preset", Inputs: []wire.File{}, Entries: entries})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func presetOf(t *testing.T, p *declarative.Plugin, entries ...wire.PresetEntry) 
 }
 
 // fileText is the text of the preset's file at path, and whether it has one.
-func fileText(resp wire.PresetResponse, path string) (string, bool) {
+func fileText(resp presetResponse, path string) (string, bool) {
 	for _, f := range resp.Files {
 		if f.Path == path {
 			return f.Text, true

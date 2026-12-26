@@ -11,18 +11,18 @@ import (
 
 func TestAgree(t *testing.T) {
 	const (
-		all   = `"cache-vars","off-entries","pair-trees","preset-files","refusal-list","tool-baseline","waive-rule"`
-		more  = `"cache-vars","off-entries","pair-trees","preset-files","refusal-list","streams","tool-baseline","waive-rule"`
-		named = "cache-vars, off-entries, pair-trees, preset-files, refusal-list, tool-baseline, waive-rule"
+		all   = `"cache-vars","entry-except","files-read","off-entries","pair-trees","read-names","refusal-list","tool-baseline","waive-rule"`
+		more  = `"cache-vars","entry-except","files-read","off-entries","pair-trees","read-names","refusal-list","streams","tool-baseline","waive-rule"`
+		named = "cache-vars, entry-except, files-read, off-entries, pair-trees, read-names, refusal-list, tool-baseline, waive-rule"
 	)
 	for _, c := range []struct{ name, doc, want string }{
-		{"the same", `{"contract":3,"features":[` + all + `]}`, ""},
-		{"the number off by one", `{"contract":1,"features":[` + all + `]}`, "the SDK is written for 3, the pinned gragas speaks 1"},
-		{"a feature the SDK lacks", `{"contract":3,"features":[` + more + `]}`, "the SDK has [" + named + "], the pinned gragas has [cache-vars, off-entries, pair-trees, preset-files, refusal-list, streams, tool-baseline, waive-rule]"},
-		{"a feature the gragas lacks", `{"contract":3,"features":[]}`, "the SDK has [" + named + "], the pinned gragas has []"},
-		{"no features key", `{"contract":3}`, "lacks"},
+		{"the same", `{"contract":4,"features":[` + all + `]}`, ""},
+		{"the number off by one", `{"contract":1,"features":[` + all + `]}`, "the SDK is written for 4, the pinned gragas speaks 1"},
+		{"a feature the SDK lacks", `{"contract":4,"features":[` + more + `]}`, "the SDK has [" + named + "], the pinned gragas has [cache-vars, off-entries, pair-trees, preset-files, refusal-list, streams, tool-baseline, waive-rule]"},
+		{"a feature the gragas lacks", `{"contract":4,"features":[]}`, "the SDK has [" + named + "], the pinned gragas has []"},
+		{"no features key", `{"contract":4}`, "lacks"},
 		{"not a document", `x`, "not one this check reads"},
-		{"an unknown key", `{"contract":3,"features":[` + all + `],"more":1}`, "not one this check reads"},
+		{"an unknown key", `{"contract":4,"features":[` + all + `],"more":1}`, "not one this check reads"},
 	} {
 		err := contract.Agree([]byte(c.doc))
 		switch {

@@ -1,11 +1,11 @@
-// Package plugin is what a plugin for gragas is written on: a typed interface of the five
+// Package plugin is what a plugin for gragas is written on: a typed interface of the eight
 // operations, and Serve, which reads one request from stdin, calls the operation and writes one answer to stdout.
 //
 // A plugin implements Plugin and embeds Unsupported for the operations it does not provide, so each answers
 // "unsupported" with no code of the author's. Serve answers an unknown op, target, purpose or aspect with
 // "unsupported" too, ignores a request field it does not know, and ends a request it cannot read in a "bug" error
-// (the behaviour checks C12 to C17 of the plugin contract). Every answer leaves sorted by the order rules of the plugin contract
-// (3), so an author cannot get them wrong; a key or path given twice is the author's bug, said by name.
+// (the behaviour checks C12 to C17 of the plugin contract). Every answer leaves sorted by the order rules of the plugin
+// contract, so an author cannot get them wrong; a key or path given twice is the author's bug, said by name.
 //
 // The package runs natively under go test and builds for wasip1 with standard Go; it holds no clock, no
 // randomness and no state, so the same request gives the same answer on every system (4.5 (1)). It imports the
@@ -14,7 +14,7 @@ package plugin
 
 import "github.com/birdtable/gragas-plugin-sdk/wire"
 
-// Plugin is the six operations of contract 3. An operation a plugin does not provide answers Unsupported;
+// Plugin is the eight operations of contract 4. An operation a plugin does not provide answers Unsupported;
 // embed Unsupported and write the ones it does.
 type Plugin interface {
 	// Plan says what to run or read next, for a purpose and a target, given what has been gathered. It may
@@ -28,10 +28,15 @@ type Plugin interface {
 	// Rank says, for each pair, whether the found value is tighter, weaker or the same as the preset's, or
 	// unknown. It answers the pairs by position.
 	Rank(wire.RankRequest) (wire.RankResponse, error)
-	// Preset writes the tool's file from entries. It may answer refused for an option it cannot write.
-	Preset(wire.PresetRequest) (wire.PresetResponse, error)
-	// Merge merges the project's own file into the preset as shipped, key by key; the SDK's merge does it.
-	Merge(wire.MergeRequest) (wire.MergeResponse, error)
+	// Build writes every file the plugin places, from each package's entries, the project's decisions and its own
+	// files. It may answer refused, for a file or a value it cannot take.
+	Build(wire.BuildRequest) (wire.BuildResponse, error)
+	// Compare says how each line of the project's own files stands against the entries.
+	Compare(wire.CompareRequest) (wire.CompareResponse, error)
+	// Report counts, by rule and file, what a report of the tool holds.
+	Report(wire.ReportRequest) (wire.ReportResponse, error)
+	// Comments finds the comments that switch the tool off.
+	Comments(wire.CommentsRequest) (wire.CommentsResponse, error)
 }
 
 // Unsupported is a Plugin that provides nothing: each operation answers unsupported. Embed it in a plugin, and
@@ -58,12 +63,22 @@ func (Unsupported) Rank(wire.RankRequest) (wire.RankResponse, error) {
 	return wire.RankResponse{}, Unsupportedf("this plugin does not provide rank")
 }
 
-// Merge answers unsupported.
-func (Unsupported) Merge(wire.MergeRequest) (wire.MergeResponse, error) {
-	return wire.MergeResponse{}, Unsupportedf("this plugin does not provide merge")
+// Build answers unsupported.
+func (Unsupported) Build(wire.BuildRequest) (wire.BuildResponse, error) {
+	return wire.BuildResponse{}, Unsupportedf("this plugin does not provide build")
 }
 
-// Preset answers unsupported.
-func (Unsupported) Preset(wire.PresetRequest) (wire.PresetResponse, error) {
-	return wire.PresetResponse{}, Unsupportedf("this plugin does not provide preset")
+// Compare answers unsupported.
+func (Unsupported) Compare(wire.CompareRequest) (wire.CompareResponse, error) {
+	return wire.CompareResponse{}, Unsupportedf("this plugin does not provide compare")
+}
+
+// Report answers unsupported.
+func (Unsupported) Report(wire.ReportRequest) (wire.ReportResponse, error) {
+	return wire.ReportResponse{}, Unsupportedf("this plugin does not provide report")
+}
+
+// Comments answers unsupported.
+func (Unsupported) Comments(wire.CommentsRequest) (wire.CommentsResponse, error) {
+	return wire.CommentsResponse{}, Unsupportedf("this plugin does not provide comments")
 }

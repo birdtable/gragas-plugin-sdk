@@ -155,6 +155,11 @@ func finishEntries(_ *wire.EntriesRequest, r *wire.EntriesResponse) *wire.Error 
 		if why := valueFault(e.Options); why != "" {
 			return bug(at+"/options", "the options %s, and the engine refuses them", why)
 		}
+		for j, x := range e.Except {
+			if why := exceptFault(x); why != "" {
+				return bug(fmt.Sprintf("%s/except/%d", at, j), "an exception %s", why)
+			}
+		}
 	}
 	slices.SortStableFunc(r.Entries, func(a, b wire.Entry) int { return strings.Compare(a.Key, b.Key) })
 	for i := 1; i < len(r.Entries); i++ {
@@ -183,6 +188,18 @@ func finishFindings(_ *wire.FindingsRequest, r *wire.FindingsResponse) *wire.Err
 			return bug(at+"/severity", "the severity %q is not error, warning or info", string(f.Severity))
 		}
 	}
+	if !r.Ran && r.Read != nil {
+		return bug("/read", "a run that did not happen read no fixture")
+	}
+	if len(r.Read) > 1024 {
+		return bug("/read", "at most 1024 fixtures are said to be read")
+	}
+	slices.Sort(r.Read)
+	for i := 1; i < len(r.Read); i++ {
+		if r.Read[i] == r.Read[i-1] {
+			return bug("/read", "the fixture %q is given twice", r.Read[i])
+		}
+	}
 	// The display-only fields are cut at the schema's lengths, on a character, so a long line of a tool's output is not a bug.
 	r.Why = clip(r.Why, 2048, "")
 	for i := range r.Findings {
@@ -206,36 +223,6 @@ func finishRank(req *wire.RankRequest, r *wire.RankResponse) *wire.Error {
 	for i, w := range r.Words {
 		if !slices.Contains(wire.Words(), w) {
 			return bug(fmt.Sprintf("/words/%d", i), "the word %q is not tighter, weaker, same or unknown", string(w))
-		}
-	}
-	return nil
-}
-
-// finishPreset sorts the files by path, each once, and holds each to the mark when the request names one: the
-// mark stands in the first line of every preset file.
-func finishPreset(req *wire.PresetRequest, r *wire.PresetResponse) *wire.Error {
-	if len(r.Files) == 0 {
-		return bug("/files", "a preset writes at least one file")
-	}
-	for i, f := range r.Files {
-		at := fmt.Sprintf("/files/%d", i)
-		if f.Path == "" || len(f.Path) > 4096 {
-			return bug(at+"/path", "a preset file's path is 1 to 4096 bytes")
-		}
-		if req.Mark != "" {
-			first, _, _ := strings.Cut(f.Text, "\n")
-			if !strings.Contains(first, req.Mark) {
-				return bug(at+"/text", "the file %q does not hold the mark %q in its first line", f.Path, req.Mark)
-			}
-		}
-	}
-	for i := range r.Notes {
-		r.Notes[i] = clip(r.Notes[i], 1024, "")
-	}
-	slices.SortStableFunc(r.Files, func(a, b wire.PresetFile) int { return strings.Compare(a.Path, b.Path) })
-	for i := 1; i < len(r.Files); i++ {
-		if r.Files[i].Path == r.Files[i-1].Path {
-			return bug("/files", "the path %q is given twice: each file stands once", r.Files[i].Path)
 		}
 	}
 	return nil

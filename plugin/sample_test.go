@@ -33,7 +33,7 @@ func call(t *testing.T, impl plugin.Plugin, request string) (out []byte, ok json
 
 // req is a request of op with body, in contract 3.
 func req(op, body string) string {
-	return `{"contract":3,"features":[],"op":"` + op + `","body":` + body + `}`
+	return `{"contract":4,"features":[],"op":"` + op + `","body":` + body + `}`
 }
 
 const gathered = `"tool_version":"1.2.3","config":[],"have":[]`

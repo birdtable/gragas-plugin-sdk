@@ -8,7 +8,6 @@ import (
 	"github.com/birdtable/go-files/jsonmerge"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative"
-	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
 // mergeFile is a file of testdata/merge.
@@ -91,77 +90,6 @@ func TestMergeRefusesWhatJsonmergeRefuses(t *testing.T) {
 		_, err := declarative.Merge([]byte(c.preset), []byte(c.project), c.listKeys)
 		if !errors.Is(err, c.want) {
 			t.Errorf("%s: got %v, want %v", c.name, err, c.want)
-		}
-	}
-}
-
-func jsonFile(path, text string) wire.File {
-	return wire.File{Path: path, Data: wire.Bytes{Data: []byte(text)}}
-}
-
-func TestThePluginMergesTheProjectsFileIntoEachJSONFileOfThePreset(t *testing.T) {
-	p := newPlugin(t, "testdata/clean.yaml")
-	resp, err := p.Merge(wire.MergeRequest{
-		ToolVersion: "1.0.0",
-		Preset:      []wire.File{jsonFile("b.json", `{"x":{"k":1}}`), jsonFile("a.json", `{"y":1}`), jsonFile("notes.yaml", "a: 1\n")},
-		Project:     []wire.File{jsonFile("b.json", `{"x":{"k":2,"j":3}}`), jsonFile("c.json", `{"z":true}`)},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []wire.PresetFile{
-		{Path: "a.json", Text: "{\"y\":1}\n"},
-		{Path: "b.json", Text: "{\"x\":{\"k\":2,\"j\":3}}\n"},
-		{Path: "c.json", Text: "{\"z\":true}\n"},
-	}
-	if !resp.Merged || len(resp.Files) != len(want) {
-		t.Fatalf("response %+v, want the three files %+v", resp, want)
-	}
-	for i, f := range want {
-		if resp.Files[i] != f {
-			t.Errorf("file %d is %+v, want %+v", i, resp.Files[i], f)
-		}
-	}
-}
-
-func TestAPresetWithNoJSONFileHasNothingToMerge(t *testing.T) {
-	p := newPlugin(t, "testdata/clean.yaml")
-	resp, err := p.Merge(wire.MergeRequest{
-		ToolVersion: "1.0.0",
-		Preset:      []wire.File{jsonFile("notes.yaml", "a: 1\n")},
-		Project:     []wire.File{jsonFile("notes.yaml", "a: 2\n")},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resp.Merged || len(resp.Files) != 0 {
-		t.Fatalf("response %+v, want Merged false and no files", resp)
-	}
-}
-
-func TestAProjectFileThePluginCannotMergeIsRefusedNamingIt(t *testing.T) {
-	p := newPlugin(t, "testdata/clean.yaml")
-	_, err := p.Merge(wire.MergeRequest{
-		ToolVersion: "1.0.0",
-		Preset:      []wire.File{jsonFile("a.json", `{}`)},
-		Project:     []wire.File{jsonFile("a.json", `{"a":1,"a":2}`)},
-	})
-	we, ok := err.(*wire.Error)
-	if !ok || we.Code != wire.CodeRefused || we.Path != "/project/0" {
-		t.Fatalf("got %v, want a refusal at /project/0", err)
-	}
-}
-
-// TestAMergeWithEntriesIsRefused: the default merge writes no entry, so it names the first and never answers as
-// though it had merged without it. Planted failure: the entries dropped.
-func TestAMergeWithEntriesIsRefused(t *testing.T) {
-	p := newPlugin(t, "testdata/clean.yaml")
-	entries := []wire.PresetEntry{{Key: "k", Target: "source", Rules: []string{"a.1"}}}
-	for name, preset := range map[string][]wire.File{"no preset file": nil, "a preset file": {jsonFile("a.json", `{}`)}} {
-		_, err := p.Merge(wire.MergeRequest{ToolVersion: "1.0.0", Preset: preset, Entries: entries})
-		var e *wire.Error
-		if !errors.As(err, &e) || e.Code != wire.CodeRefused || e.Path != "/entries/0" {
-			t.Errorf("%s: got %v, want a refusal at /entries/0", name, err)
 		}
 	}
 }

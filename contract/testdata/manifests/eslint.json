@@ -1,5 +1,5 @@
 {
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "tool",
   "name": "eslint",
@@ -14,7 +14,7 @@
     "entries",
     "findings",
     "rank",
-    "preset"
+    "build"
   ],
   "delivery": "extend",
   "extends": true,
@@ -35,12 +35,5 @@
     "manifest": "node_modules/gragas-eslint-config/package.json",
     "name": "/name",
     "version": "/version"
-  },
-  "wiring": {
-    "import": {
-      "at": "/extends",
-      "form": "list",
-      "target": "{build}"
-    }
   }
 }

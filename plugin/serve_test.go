@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -15,11 +14,11 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// TestASamplePluginAnswersEachOfTheFiveOperations: the plugin of sample_test.go, written on Serve, answers plan
-// over two rounds, entries, findings, rank and preset. This is the sample plugin passing its own cases natively
+// TestASamplePluginAnswersEachOfTheTheSamplesOperations: the plugin of sample_test.go, written on Serve, answers plan
+// over two rounds, entries, findings, rank and build. This is the sample plugin passing its own cases natively
 // (the ticket's first done-when).
 // Risk: the SDK cannot carry a plugin through a whole read.
-func TestASamplePluginAnswersEachOfTheFiveOperations(t *testing.T) {
+func TestASamplePluginAnswersEachOfTheTheSamplesOperations(t *testing.T) {
 	t.Parallel()
 	_, ok, e := call(t, tidy{}, req("plan", `{"for":"run","target":"source","round":0,`+gathered+`}`))
 	if e != nil || !strings.Contains(string(ok), `"kind":"read"`) || !strings.Contains(string(ok), `"final":false`) {
@@ -45,9 +44,9 @@ func TestASamplePluginAnswersEachOfTheFiveOperations(t *testing.T) {
 	if e != nil || string(ok) != `{"words":["weaker","tighter","same","unknown"]}` {
 		t.Errorf("rank = %s, %v", ok, e)
 	}
-	_, ok, e = call(t, tidy{}, req("preset", `{"tool_version":"1.2.3","mark":"gragas:mark","inputs":[],"entries":[{"key":"r","target":"source","trial":false,"rules":["go.a.1"]}]}`))
+	_, ok, e = call(t, tidy{}, req("build", bld("gragas:mark", `{"key":"r","target":"source","trial":false,"rules":["go.a.1"]}`)))
 	if e != nil || !strings.Contains(string(ok), `"path":"a.tidy"`) {
-		t.Errorf("preset = %s, %v", ok, e)
+		t.Errorf("build = %s, %v", ok, e)
 	}
 }
 
@@ -107,11 +106,11 @@ func TestAnAnswerLeavesSortedWhateverOrderThePluginGaveIt(t *testing.T) {
 	})
 	t.Run("files by path", func(t *testing.T) {
 		t.Parallel()
-		_, ok, e := call(t, tidy{}, req("preset", `{"tool_version":"1.2.3","mark":"m","inputs":[],"entries":[]}`))
+		_, ok, e := call(t, tidy{}, req("build", bld("m", ``)))
 		if e != nil {
 			t.Fatal(e)
 		}
-		var r wire.PresetResponse
+		var r wire.BuildResponse
 		if err := json.Unmarshal(ok, &r); err != nil || len(r.Files) != 2 || r.Files[0].Path != "a.tidy" || r.Files[1].Path != "z.tidy" {
 			t.Errorf("files = %+v, %v", r.Files, err)
 		}
@@ -126,7 +125,7 @@ type dup struct {
 	entries  []wire.Entry
 	findings []wire.Finding
 	words    []wire.Word
-	files    []wire.PresetFile
+	files    []wire.BuiltFile
 }
 
 func (d dup) Entries(wire.EntriesRequest) (wire.EntriesResponse, error) {
@@ -138,8 +137,8 @@ func (d dup) Findings(wire.FindingsRequest) (wire.FindingsResponse, error) {
 func (d dup) Rank(wire.RankRequest) (wire.RankResponse, error) {
 	return wire.RankResponse{Words: d.words}, nil
 }
-func (d dup) Preset(wire.PresetRequest) (wire.PresetResponse, error) {
-	return wire.PresetResponse{Files: d.files}, nil
+func (d dup) Build(wire.BuildRequest) (wire.BuildResponse, error) {
+	return wire.BuildResponse{Files: d.files}, nil
 }
 
 // TestAnAnswerTheEngineWouldRefuseIsABugThatSaysWhy: a key or a path given twice, words that are not as many as
@@ -156,13 +155,13 @@ func TestAnAnswerTheEngineWouldRefuseIsABugThatSaysWhy(t *testing.T) {
 		want string
 	}{
 		"a key twice":           {dup{entries: []wire.Entry{{Key: "k", On: true}, {Key: "k", On: false}}}, req("entries", `{"target":"source",`+gathered+`}`), `the key \"k\" is given twice`},
-		"a path twice":          {dup{files: []wire.PresetFile{{Path: "a", Text: "m\n"}, {Path: "a", Text: "m\n"}}}, req("preset", `{"tool_version":"1.2.3","mark":"m","inputs":[],"entries":[]}`), `the path \"a\" is given twice`},
+		"a path twice":          {dup{files: []wire.BuiltFile{{Path: "a", Text: "m\n", Role: wire.RoleBuilt}, {Path: "a", Text: "m\n", Role: wire.RoleBuilt}}}, req("build", bld("m", ``)), `the path \"a\" is given twice`},
 		"too few words":         {dup{}, req("rank", pairs), `0 words for 1 pairs`},
 		"a word of its own":     {dup{words: []wire.Word{"better"}}, req("rank", pairs), `the word \"better\"`},
 		"a severity of its own": {dup{entries: []wire.Entry{{Key: "k", On: true, Severity: "fatal"}}}, req("entries", `{"target":"source",`+gathered+`}`), `the severity \"fatal\"`},
 		"a finding severity":    {dup{findings: []wire.Finding{{Key: "k", Message: "m", Severity: "fatal"}}}, req("findings", `{"fixtures":[],`+gathered+`}`), `the severity \"fatal\"`},
-		"no mark":               {dup{files: []wire.PresetFile{{Path: "a", Text: "no mark here\n"}}}, req("preset", `{"tool_version":"1.2.3","mark":"gragas:m","inputs":[],"entries":[]}`), `does not hold the mark`},
-		"no file":               {dup{}, req("preset", `{"tool_version":"1.2.3","inputs":[],"entries":[]}`), `at least one file`},
+		"no mark":               {dup{files: []wire.BuiltFile{{Path: "a", Text: "no mark here\n", Role: wire.RoleBuilt}}}, req("build", bld("gragas:m", ``)), `does not hold the mark`},
+		"no file":               {dup{}, req("build", bld("", ``)), `at least one file`},
 		"an empty message":      {dup{findings: []wire.Finding{{Key: "k"}}}, req("findings", `{"fixtures":[],`+gathered+`}`), `has a message`},
 	} {
 		out, _, e := call(t, c.impl, c.req)
@@ -202,13 +201,13 @@ func (p planner) Plan(wire.PlanRequest) (wire.PlanResponse, error) { return p.re
 func TestARequestTheSDKMeetsThatItDoesNotKnowIsUnsupported(t *testing.T) {
 	t.Parallel()
 	for name, r := range map[string]string{
-		"an unknown op":                 req("describe", `{}`),
-		"an unknown purpose":            req("plan", `{"for":"audit","target":"source","round":0,`+gathered+`}`),
-		"an unknown target":             req("plan", `{"for":"run","target":"quantum","round":0,`+gathered+`}`),
-		"an unknown target in entries":  req("entries", `{"target":"quantum",`+gathered+`}`),
-		"an unknown aspect":             req("rank", `{"tool_version":"1.2.3","pairs":[{"key":"k","aspect":"colour","preset":1,"found":2}]}`),
-		"an unknown target in a preset": req("preset", `{"tool_version":"1.2.3","inputs":[],"entries":[{"key":"k","target":"quantum","trial":false,"rules":["r"]}]}`),
-		"another contract":              `{"contract":1,"features":[],"op":"plan","body":{}}`,
+		"an unknown op":                req("describe", `{}`),
+		"an unknown purpose":           req("plan", `{"for":"audit","target":"source","round":0,`+gathered+`}`),
+		"an unknown target":            req("plan", `{"for":"run","target":"quantum","round":0,`+gathered+`}`),
+		"an unknown target in entries": req("entries", `{"target":"quantum",`+gathered+`}`),
+		"an unknown aspect":            req("rank", `{"tool_version":"1.2.3","pairs":[{"key":"k","aspect":"colour","preset":1,"found":2}]}`),
+		"an unknown target in a build": req("build", bld("", `{"key":"k","target":"quantum","trial":false,"rules":["r"]}`)),
+		"another contract":             `{"contract":1,"features":[],"op":"plan","body":{}}`,
 	} {
 		out, _, e := call(t, tidy{}, r)
 		if e == nil || e.Code != wire.CodeUnsupported {
@@ -222,8 +221,10 @@ func TestARequestTheSDKMeetsThatItDoesNotKnowIsUnsupported(t *testing.T) {
 			wire.OpEntries:  `{"target":"source",` + gathered + `}`,
 			wire.OpFindings: `{"fixtures":[],` + gathered + `}`,
 			wire.OpRank:     `{"tool_version":"1.2.3","pairs":[{"key":"k","aspect":"value","preset":1,"found":2}]}`,
-			wire.OpPreset:   `{"tool_version":"1.2.3","inputs":[],"entries":[]}`,
-			wire.OpMerge:    `{"tool_version":"1.2.3","preset":[{"path":"a.json","data":{"text":"{}"}}]}`,
+			wire.OpBuild:    bld("", ""),
+			wire.OpCompare:  `{"tool_version":"1.2.3","packages":[],"built":[],"own":[],"results":[]}`,
+			wire.OpReport:   `{"tool_version":"1.2.3","report":{"path":"r","data":{"text":""}},"root":"/p","packages":[]}`,
+			wire.OpComments: `{"tool_version":"1.2.3","files":[]}`,
 		}[op]
 		out, _, e := call(t, plugin.Unsupported{}, req(string(op), body))
 		if e == nil || e.Code != wire.CodeUnsupported || e.Message == "" {
@@ -261,8 +262,8 @@ func TestARequestItCannotReadEndsInABugAndNeverInOK(t *testing.T) {
 		"a version of two parts":  req("entries", `{"target":"source","tool_version":"1.2","config":[],"have":[]}`),
 		"no pairs":                req("rank", `{"tool_version":"1.2.3","pairs":[]}`),
 		"a pair with no found":    req("rank", `{"tool_version":"1.2.3","pairs":[{"key":"k","aspect":"value","preset":1}]}`),
-		"an entry with no rules":  req("preset", `{"tool_version":"1.2.3","inputs":[],"entries":[{"key":"k","target":"source","trial":false,"rules":[]}]}`),
-		"an entry with no trial":  req("preset", `{"tool_version":"1.2.3","inputs":[],"entries":[{"key":"k","target":"source","rules":["r"]}]}`),
+		"an entry with no rules":  req("build", bld("", `{"key":"k","target":"source","trial":false,"rules":[]}`)),
+		"an entry with no trial":  req("build", bld("", `{"key":"k","target":"source","rules":["r"]}`)),
 	} {
 		out, ok, e := call(t, tidy{}, r)
 		if ok != nil || e == nil || e.Code != wire.CodeBug {
@@ -309,7 +310,7 @@ func TestTheSameRequestGivesTheSameBytes(t *testing.T) {
 }
 
 // TestAnErrorCodeIsKeptWhereItIsValidAndABugWhereItIsNot: unreadable stands in entries, in findings and in plan
-// after round 0, refused in plan and in preset, and the other combinations are turned into a bug that says so,
+// after round 0, refused in plan and in build, and the other combinations are turned into a bug that says so,
 // as the engine would refuse them.
 // Risk: the engine reads an answer the plugin's author thought valid as ErrAnswer.
 func TestAnErrorCodeIsKeptWhereItIsValidAndABugWhereItIsNot(t *testing.T) {
@@ -323,7 +324,7 @@ func TestAnErrorCodeIsKeptWhereItIsValidAndABugWhereItIsNot(t *testing.T) {
 		return req("plan", `{"for":"run","target":"source","round":`+round+`,`+gathered+`}`)
 	}
 	rnk := req("rank", `{"tool_version":"1.2.3","pairs":[{"key":"k","aspect":"value","preset":1,"found":2}]}`)
-	pre := req("preset", `{"tool_version":"1.2.3","inputs":[],"entries":[]}`)
+	bld0 := req("build", bld("", ``))
 	for name, c := range map[string]struct {
 		code wire.Code
 		req  string
@@ -334,13 +335,13 @@ func TestAnErrorCodeIsKeptWhereItIsValidAndABugWhereItIsNot(t *testing.T) {
 		"unreadable in plan, round 1": {wire.CodeUnreadable, plan("1"), true},
 		"unreadable in plan, round 0": {wire.CodeUnreadable, plan("0"), false},
 		"unreadable in rank":          {wire.CodeUnreadable, rnk, false},
-		"unreadable in preset":        {wire.CodeUnreadable, pre, false},
+		"unreadable in build":         {wire.CodeUnreadable, bld0, false},
 		"refused in plan":             {wire.CodeRefused, plan("0"), true},
-		"refused in preset":           {wire.CodeRefused, pre, true},
+		"refused in build":            {wire.CodeRefused, bld0, true},
 		"refused in entries":          {wire.CodeRefused, ent, false},
 		"refused in rank":             {wire.CodeRefused, rnk, false},
 		"unsupported in rank":         {wire.CodeUnsupported, rnk, true},
-		"bug in preset":               {wire.CodeBug, pre, true},
+		"bug in build":                {wire.CodeBug, bld0, true},
 		"a code of its own":           {"nope", ent, false},
 	} {
 		out, _, e := call(t, failing(c.code), c.req)
@@ -388,11 +389,20 @@ func (e erring) Findings(wire.FindingsRequest) (wire.FindingsResponse, error) {
 func (e erring) Rank(wire.RankRequest) (wire.RankResponse, error) {
 	return wire.RankResponse{}, e.fail()
 }
-func (e erring) Merge(wire.MergeRequest) (wire.MergeResponse, error) {
-	return wire.MergeResponse{}, e.fail()
+func (e erring) Compare(wire.CompareRequest) (wire.CompareResponse, error) {
+	return wire.CompareResponse{}, e.fail()
 }
-func (e erring) Preset(wire.PresetRequest) (wire.PresetResponse, error) {
-	return wire.PresetResponse{}, e.fail()
+
+func (e erring) Report(wire.ReportRequest) (wire.ReportResponse, error) {
+	return wire.ReportResponse{}, e.fail()
+}
+
+func (e erring) Comments(wire.CommentsRequest) (wire.CommentsResponse, error) {
+	return wire.CommentsResponse{}, e.fail()
+}
+
+func (e erring) Build(wire.BuildRequest) (wire.BuildResponse, error) {
+	return wire.BuildResponse{}, e.fail()
 }
 
 // TestANullValueAndAnAbsentValueReachThePluginApart: in a value, null differs from an absent value,
@@ -430,8 +440,8 @@ func (r ranker) Rank(q wire.RankRequest) (wire.RankResponse, error) {
 // Risk: the engine meets ErrLimit for a plugin's own fault.
 func TestAnAnswerOverTheCapIsABug(t *testing.T) {
 	t.Parallel()
-	big := dup{files: []wire.PresetFile{{Path: "a", Text: "m\n" + strings.Repeat("x", 17<<20)}}}
-	out, _, e := call(t, big, req("preset", `{"tool_version":"1.2.3","mark":"m","inputs":[],"entries":[]}`))
+	big := dup{files: []wire.BuiltFile{{Path: "a", Text: "m\n" + strings.Repeat("x", 17<<20), Role: wire.RoleBuilt}}}
+	out, _, e := call(t, big, req("build", bld("m", ``)))
 	if e == nil || e.Code != wire.CodeBug || !strings.Contains(string(out), "16 MiB") || len(out) > 4096 {
 		t.Errorf("answered %d bytes: %.200s", len(out), out)
 	}
@@ -484,10 +494,10 @@ func TestAStringThatIsNotUTF8IsABugAndNeverAnotherStringWithOK(t *testing.T) {
 		req  string
 		at   string
 	}{
-		"an entry key":      {dup{entries: []wire.Entry{{Key: "a\xff", On: true}}}, req("entries", `{"target":"source",`+gathered+`}`), "/entries/0/key"},
-		"a finding path":    {dup{findings: []wire.Finding{{Key: "k", Message: "m", Path: "a\xffb"}}}, req("findings", `{"fixtures":[],`+gathered+`}`), "/findings/0/path"},
-		"a preset text":     {dup{files: []wire.PresetFile{{Path: "a", Text: "a\xffb\n"}}}, req("preset", `{"tool_version":"1.2.3","inputs":[],"entries":[]}`), "/files/0/text"},
-		"a finding message": {dup{findings: []wire.Finding{{Key: "k", Message: "m\xc3"}}}, req("findings", `{"fixtures":[],`+gathered+`}`), "/findings/0/message"},
+		"an entry key":        {dup{entries: []wire.Entry{{Key: "a\xff", On: true}}}, req("entries", `{"target":"source",`+gathered+`}`), "/entries/0/key"},
+		"a finding path":      {dup{findings: []wire.Finding{{Key: "k", Message: "m", Path: "a\xffb"}}}, req("findings", `{"fixtures":[],`+gathered+`}`), "/findings/0/path"},
+		"a built file's text": {dup{files: []wire.BuiltFile{{Path: "a", Text: "a\xffb\n", Role: wire.RoleBuilt}}}, req("build", bld("", ``)), "/files/0/text"},
+		"a finding message":   {dup{findings: []wire.Finding{{Key: "k", Message: "m\xc3"}}}, req("findings", `{"fixtures":[],`+gathered+`}`), "/findings/0/message"},
 	} {
 		out, _, e := call(t, c.impl, c.req)
 		if e == nil || e.Code != wire.CodeBug || e.Path != c.at {
@@ -533,12 +543,12 @@ func TestAnEntrysValueAndOptionsAreHeldTo64KiBAnd32Levels(t *testing.T) {
 
 // TestAnErrorsPathIsAPointerAndTheDisplayFieldsAreCutOnACharacter: a path that is not a JSON pointer (entries/3, /a~2, /a~)
 // is a bug that says so, a path over 1024 bytes is cut at a token and never inside ~1, and a finding's message, url and why,
-// and a note, are cut at the schema's lengths on a character, so a tool's long line is not a bug.
+// and a why, are cut at the schema's lengths on a character, so a tool's long line is not a bug.
 // Risk: the author's own refusal is lost behind ErrAnswer in a project, or a long message makes the whole answer a bug.
 func TestAnErrorsPathIsAPointerAndTheDisplayFieldsAreCutOnACharacter(t *testing.T) {
 	t.Parallel()
 	bad := func(path string) *wire.Error {
-		_, _, e := call(t, errs{err: plugin.Refusedf(path, "no")}, req("preset", `{"tool_version":"1.2.3","inputs":[],"entries":[]}`))
+		_, _, e := call(t, errs{err: plugin.Refusedf(path, "no")}, req("build", bld("", ``)))
 		return e
 	}
 	for _, p := range []string{"entries/3", "/a~2", "/a~"} {
@@ -566,13 +576,13 @@ type errs struct {
 	err error
 }
 
-func (e errs) Preset(wire.PresetRequest) (wire.PresetResponse, error) {
-	return wire.PresetResponse{}, e.err
+func (e errs) Build(wire.BuildRequest) (wire.BuildResponse, error) {
+	return wire.BuildResponse{}, e.err
 }
 
 // TestTheSchemasLengthsAreHeldInTheCode: at the cap an answer leaves and one past it is a bug at its pointer, for the 300
 // argv words, the 20 files a run places, the 20 paths it collects, a glob of 2000 bytes and a finding's line and column up to
-// 4294967295; a finding's why (2048) and a preset's notes (1024) are cut on a character and leave ok.
+// 4294967295; a finding's why (2048) and the why of what a build did not do (1024) are cut on a character and leave ok.
 // Risk: a plugin passes its tests on the SDK and ends in ErrAnswer in a project, which is what the SDK is there to prevent.
 func TestTheSchemasLengthsAreHeldInTheCode(t *testing.T) {
 	t.Parallel()
@@ -636,10 +646,10 @@ func TestTheSchemasLengthsAreHeldInTheCode(t *testing.T) {
 	if e != nil || json.Unmarshal(ok, &f) != nil || len(f.Why) != 2048 || !utf8.ValidString(f.Why) {
 		t.Errorf("a long why: %d bytes, %+v", len(f.Why), e)
 	}
-	_, ok, e = call(t, whyNotes{}, req("preset", `{"tool_version":"1.2.3","inputs":[],"entries":[]}`))
-	var p wire.PresetResponse
-	if e != nil || json.Unmarshal(ok, &p) != nil || len(p.Notes) != 1 || len(p.Notes[0]) != 1024 {
-		t.Errorf("a long note: %+v, %+v", p.Notes, e)
+	_, ok, e = call(t, whyNotes{}, req("build", bld("", ``)))
+	var p wire.BuildResponse
+	if e != nil || json.Unmarshal(ok, &p) != nil || len(p.NotDone) != 1 || len(p.NotDone[0].Why) != 1024 {
+		t.Errorf("a long why of what is not done: %+v, %+v", p.NotDone, e)
 	}
 }
 
@@ -650,93 +660,72 @@ func (whyNotes) Findings(wire.FindingsRequest) (wire.FindingsResponse, error) {
 	return wire.FindingsResponse{Ran: false, Why: strings.Repeat("é", 1500), Findings: []wire.Finding{}}, nil
 }
 
-func (whyNotes) Preset(wire.PresetRequest) (wire.PresetResponse, error) {
-	return wire.PresetResponse{Files: []wire.PresetFile{{Path: "a", Text: "x\n"}}, Notes: []string{strings.Repeat("a", 3000)}}, nil
+func (whyNotes) Build(wire.BuildRequest) (wire.BuildResponse, error) {
+	notDone := []wire.NotDone{{Rule: "r", What: "not written", Why: strings.Repeat("a", 3000)}}
+	return wire.BuildResponse{Files: []wire.BuiltFile{{Path: "a", Text: "x\n", Role: wire.RoleBuilt}}, NotDone: notDone}, nil
 }
 
-// merging is a plugin whose merge answers what it holds, so the SDK's checks of the answer are the ones read.
-type merging struct {
+// bld is the body of a build of one root package that holds entries, the members of each but its files and its
+// exempt paths as written.
+func bld(mark, entries string) string {
+	if mark != "" {
+		mark = `"mark":"` + mark + `",`
+	}
+	entries = strings.ReplaceAll(entries, `{"key":`, `{"files":[],"exempt":[],"key":`)
+	return `{"tool_version":"1.2.3","version_from":"manifest",` + mark + `"inputs":[],"places":{},"packages":[{"folder":"","tags":[],"entries":[` +
+		entries + `]}],"own":[],"left_out":[],"level":[],"changed":[],"shown":[]}`
+}
+
+// reads is a plugin whose compare, report and comments answer what it holds, so the SDK's checks of the answers are
+// the ones read.
+type reads struct {
 	plugin.Unsupported
-	answer wire.MergeResponse
+	compare  wire.CompareResponse
+	report   wire.ReportResponse
+	comments wire.CommentsResponse
 }
 
-func (m merging) Merge(wire.MergeRequest) (wire.MergeResponse, error) { return m.answer, nil }
+func (r reads) Compare(wire.CompareRequest) (wire.CompareResponse, error)    { return r.compare, nil }
+func (r reads) Report(wire.ReportRequest) (wire.ReportResponse, error)       { return r.report, nil }
+func (r reads) Comments(wire.CommentsRequest) (wire.CommentsResponse, error) { return r.comments, nil }
 
-// TestTheMergeAnswerIsHeldToTheContract: a merged answer comes sorted by path, each file once; one that
-// says it merged and holds no file, a file twice, or nothing merged with a file, is a bug of the plugin, and
-// nothing to merge is a plain answer. Planted failure: the sort or the duplicate check dropped.
-func TestTheMergeAnswerIsHeldToTheContract(t *testing.T) {
+// TestCompareReportAndCommentsAnswersLeaveSortedAndAreHeldToTheContract: each list comes sorted and is a list when
+// there is nothing in it; a verdict the contract does not have and a count given twice are bugs. Planted failure: a
+// sort or a check dropped.
+func TestCompareReportAndCommentsAnswersLeaveSortedAndAreHeldToTheContract(t *testing.T) {
 	t.Parallel()
-	body := `{"tool_version":"1.2.3","preset":[{"path":"a.json","data":{"text":"{}"}}]}`
-	f := func(p string) wire.PresetFile { return wire.PresetFile{Path: p, Text: "{}"} }
-	for _, c := range []struct {
-		name   string
-		answer wire.MergeResponse
-		bug    bool
-		first  string
+	compare := req("compare", `{"tool_version":"1.2.3","packages":[],"built":[],"own":[],"results":[]}`)
+	report := req("report", `{"tool_version":"1.2.3","report":{"path":"r","data":{"text":""}},"root":"/p","packages":[]}`)
+	comments := req("comments", `{"tool_version":"1.2.3","files":[]}`)
+	line := func(file string, n int) wire.CompareLine {
+		return wire.CompareLine{File: file, Line: n, EndLine: n, Rule: "r", Folders: []string{}, Verdict: wire.VerdictExtra}
+	}
+	for name, c := range map[string]struct {
+		impl reads
+		req  string
+		want string
 	}{
-		{"sorted", wire.MergeResponse{Merged: true, Files: []wire.PresetFile{f("b.json"), f("a.json")}}, false, `"path":"a.json"`},
-		{"nothing to merge", wire.MergeResponse{}, false, `"merged":false`},
-		{"merged, no file", wire.MergeResponse{Merged: true}, true, ""},
-		{"a file twice", wire.MergeResponse{Merged: true, Files: []wire.PresetFile{f("a.json"), f("a.json")}}, true, ""},
-		{"nothing merged, with a file", wire.MergeResponse{Files: []wire.PresetFile{f("a.json")}}, true, ""},
+		"compare sorted": {reads{compare: wire.CompareResponse{Lines: []wire.CompareLine{line("b", 1), line("a", 2), line("a", 1)}}}, compare, `"file":"a","line":1`},
+		"report sorted":  {reads{report: wire.ReportResponse{Counts: []wire.RuleCount{{Rule: "b", Path: "p", Count: 1}, {Rule: "a", Path: "p", Count: 1}}, Unknown: []string{"z", "y", "z"}}}, report, `"unknown":["y","z"]`},
+		"no comment":     {reads{}, comments, `{"ok":{"comments":[]}}`},
 	} {
-		out, _, e := call(t, merging{answer: c.answer}, req("merge", body))
-		switch {
-		case c.bug && (e == nil || e.Code != wire.CodeBug):
-			t.Errorf("%s: answered %s, want a bug", c.name, out)
-		case !c.bug && (e != nil || !strings.Contains(string(out), c.first)):
-			t.Errorf("%s: answered %s (%v), want %s", c.name, out, e, c.first)
+		out, _, e := call(t, c.impl, c.req)
+		if e != nil || !strings.Contains(string(out), c.want) {
+			t.Errorf("%s: answered %s, want %s", name, out, c.want)
 		}
 	}
-	// The bounds of the schema: a path of 1 to 4096 bytes and a note of at most 1024 hold, one past them is a bug.
-	for _, c := range []struct {
-		name string
-		path string
-		note string
-		bug  bool
+	worse := line("a", 1)
+	worse.Verdict = "worse"
+	count := wire.RuleCount{Rule: "a", Path: "p", Count: 1}
+	for name, c := range map[string]struct {
+		impl reads
+		req  string
 	}{
-		{"a path at 4096", strings.Repeat("p", 4096), "", false},
-		{"a path past 4096", strings.Repeat("p", 4097), "", true},
-		{"an empty path", "", "", true},
-		{"a note at 1024", "a.json", strings.Repeat("n", 1024), false},
-		{"a note past 1024", "a.json", strings.Repeat("n", 1025), true},
-		{"100 notes", "a.json", "", false},
-		{"101 notes", "a.json", "", true},
+		"a verdict of its own": {reads{compare: wire.CompareResponse{Lines: []wire.CompareLine{worse}}}, compare},
+		"a count twice":        {reads{report: wire.ReportResponse{Counts: []wire.RuleCount{count, count}}}, report},
 	} {
-		ans := wire.MergeResponse{Merged: true, Files: []wire.PresetFile{f(c.path)}}
-		if c.note != "" {
-			ans.Notes = []string{c.note}
-		}
-		if n, _ := strconv.Atoi(strings.Fields(c.name + " 0")[0]); n >= 100 && strings.HasSuffix(c.name, "notes") {
-			ans.Notes = make([]string, n)
-		}
-		out, _, e := call(t, merging{answer: ans}, req("merge", body))
-		if c.bug != (e != nil && e.Code == wire.CodeBug) || (!c.bug && e != nil) {
-			t.Errorf("%s: answered %.80s, bug wanted %v", c.name, out, c.bug)
-		}
-	}
-	if out, _, e := call(t, merging{}, req("merge", `{"tool_version":"1.2.3"}`)); e == nil || e.Code != wire.CodeBug {
-		t.Errorf("a merge with no preset: answered %s, want a bug", out)
-	}
-}
-
-// TestTheMergeRequestTakesEntries: a tool that extends is asked with no preset file, and an entry of a merge is
-// held to the shape of a preset's. Planted failure: a preset file still asked for, or the entries not checked.
-func TestTheMergeRequestTakesEntries(t *testing.T) {
-	t.Parallel()
-	answer := merging{answer: wire.MergeResponse{}}
-	for _, c := range []struct {
-		name, entries string
-		bug           bool
-	}{
-		{"no preset file, one entry", `[{"key":"k","target":"source","trial":false,"rules":["a.1"]}]`, false},
-		{"an entry with no trial", `[{"key":"k","target":"source","rules":["a.1"]}]`, true},
-		{"an entry with no rule", `[{"key":"k","target":"source","trial":false,"rules":[]}]`, true},
-	} {
-		out, _, e := call(t, answer, req("merge", `{"tool_version":"1.2.3","preset":[],"entries":`+c.entries+`}`))
-		if c.bug != (e != nil && e.Code == wire.CodeBug) || (!c.bug && e != nil) {
-			t.Errorf("%s: answered %s (%v)", c.name, out, e)
+		if out, _, e := call(t, c.impl, c.req); e == nil || e.Code != wire.CodeBug {
+			t.Errorf("%s: answered %s, want a bug", name, out)
 		}
 	}
 }

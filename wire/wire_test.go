@@ -55,15 +55,20 @@ func TestEveryEnumHereIsTheSchemasOwn(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		"target":   {names(wire.Targets()), schemaEnum(t, "target")},
-		"severity": {names(wire.Severities()), schemaEnum(t, "severity")},
-		"level":    {names(wire.Levels()), schemaEnum(t, "level")},
-		"op":       {names(wire.Ops()), schemaEnum(t, "request", "properties", "op")},
-		"for":      {names(wire.Fors()), schemaEnum(t, "plan.request", "properties", "for")},
-		"aspect":   {names(wire.Aspects()), schemaEnum(t, "rank.request", "properties", "pairs", "items", "properties", "aspect")},
-		"word":     {names(wire.Words()), schemaEnum(t, "rank.response", "properties", "words", "items")},
-		"code":     {names(wire.Codes()), schemaEnum(t, "error", "properties", "code")},
-		"kind":     {names([]wire.Kind{wire.KindRun, wire.KindRead}), schemaEnum(t, "result", "properties", "kind")},
+		"target":       {names(wire.Targets()), schemaEnum(t, "target")},
+		"severity":     {names(wire.Severities()), schemaEnum(t, "severity")},
+		"level":        {names(wire.Levels()), schemaEnum(t, "level")},
+		"op":           {names(wire.Ops()), schemaEnum(t, "request", "properties", "op")},
+		"for":          {names(wire.Fors()), schemaEnum(t, "plan.request", "properties", "for")},
+		"aspect":       {names(wire.Aspects()), schemaEnum(t, "rank.request", "properties", "pairs", "items", "properties", "aspect")},
+		"word":         {names(wire.Words()), schemaEnum(t, "rank.response", "properties", "words", "items")},
+		"code":         {names(wire.Codes()), schemaEnum(t, "error", "properties", "code")},
+		"kind":         {names([]wire.Kind{wire.KindRun, wire.KindRead}), schemaEnum(t, "result", "properties", "kind")},
+		"role":         {names(wire.Roles()), schemaEnum(t, "built_file", "properties", "role")},
+		"form":         {names(wire.Forms()), schemaEnum(t, "add_line", "properties", "form")},
+		"verdict":      {names(wire.Verdicts()), schemaEnum(t, "compare_line", "properties", "verdict")},
+		"version_from": {names(wire.VersionFroms()), schemaEnum(t, "build.request", "properties", "version_from")},
+		"rule level":   {names(wire.RuleSettings()), schemaEnum(t, "rule_level", "properties", "level")},
 	} {
 		if !slices.Equal(c.got, c.want) {
 			t.Errorf("%s: the package has %v, the pinned schema %v", name, c.got, c.want)
@@ -147,9 +152,9 @@ func TestAnAbsentValueIsNotANullValue(t *testing.T) {
 	}
 }
 
-// TestThePresetFilesAndRefusalListMembersAreCarried: the contract's features preset-files and refusal-list add
-// config_path to a request and refusals to an error. A type without the member drops it with no word said.
-func TestThePresetFilesAndRefusalListMembersAreCarried(t *testing.T) {
+// TestTheConfigPathAndRefusalListMembersAreCarried: gathered has config_path, and the feature refusal-list adds
+// refusals to an error. A type without the member drops it with no word said.
+func TestTheConfigPathAndRefusalListMembersAreCarried(t *testing.T) {
 	t.Parallel()
 	var req wire.PlanRequest
 	if err := json.Unmarshal([]byte(`{"config_path":"b.json"}`), &req); err != nil {

@@ -8,15 +8,14 @@ import (
 	"strings"
 )
 
-// Features is the features of the contract this SDK is written for, sorted. Contract 3 has seven:
-// cache-vars, a grant's cache_vars in the manifest (manifest.schema.json, $defs cacheVars),
-// off-entries, a preset entry switched off (wire.schema.json, preset.request entries, off),
-// pair-trees, the manifest's pair_trees, preset-files, further preset files (manifest.schema.json,
-// preset.more; wire.schema.json, config_path), refusal-list, every refusal of a preset in one error
-// (wire.schema.json, error, refusals), tool-baseline, the manifest's baseline (manifest.schema.json,
-// baseline), and waive-rule, a waive comment that names the tool's rule (waive, name_separator).
+// Features is the features of the contract this SDK is written for, sorted. Contract 4 has nine:
+// cache-vars, a grant's cache_vars in the manifest, entry-except, an entry's exceptions for some files (wire.schema.json,
+// entries.response, except), files-read, the fixtures a run read (findings.response, read), off-entries, a build
+// entry switched off (preset_entry, off), pair-trees, the manifest's pair_trees, read-names, a read step that asks
+// for names (read, names), refusal-list, every refusal of a build in one error (error, refusals), tool-baseline,
+// the manifest's baseline, and waive-rule, a waive comment that names the tool's rule (waive, name_separator).
 func Features() []string {
-	return []string{"cache-vars", "off-entries", "pair-trees", "preset-files", "refusal-list", "tool-baseline", "waive-rule"}
+	return []string{"cache-vars", "entry-except", "files-read", "off-entries", "pair-trees", "read-names", "refusal-list", "tool-baseline", "waive-rule"}
 }
 
 // Agree holds this SDK's contract number and features to what a gragas prints for
