@@ -18,7 +18,7 @@ func TestAgree(t *testing.T) {
 	for _, c := range []struct{ name, doc, want string }{
 		{"the same", `{"contract":4,"features":[` + all + `]}`, ""},
 		{"the number off by one", `{"contract":1,"features":[` + all + `]}`, "the SDK is written for 4, the pinned gragas speaks 1"},
-		{"a feature the SDK lacks", `{"contract":4,"features":[` + more + `]}`, "the SDK has [" + named + "], the pinned gragas has [cache-vars, off-entries, pair-trees, preset-files, refusal-list, streams, tool-baseline, waive-rule]"},
+		{"a feature the SDK lacks", `{"contract":4,"features":[` + more + `]}`, "the SDK has [" + named + "], the pinned gragas has [cache-vars, entry-except, files-read, off-entries, pair-trees, read-names, refusal-list, streams, tool-baseline, waive-rule]"},
 		{"a feature the gragas lacks", `{"contract":4,"features":[]}`, "the SDK has [" + named + "], the pinned gragas has []"},
 		{"no features key", `{"contract":4}`, "lacks"},
 		{"not a document", `x`, "not one this check reads"},
