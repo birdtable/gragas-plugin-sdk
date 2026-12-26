@@ -21,10 +21,13 @@ func Features() []string {
 // Agree holds this SDK's contract number and features to what a gragas prints for
 // `gragas plugin contract --json`: one document with the number and the sorted list of features.
 // A difference is an error that names both values, so the push that finds it says what drifted.
+// A gragas run with a private names list set (GRAGAS_NAMES_FILE) also puts names_hidden first in every document it
+// prints; that one member is taken and not read, and every other unknown one is refused.
 func Agree(doc []byte) error {
 	var got struct {
 		Contract *int      `json:"contract"`
 		Features *[]string `json:"features"`
+		Hidden   bool      `json:"names_hidden"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	dec.DisallowUnknownFields()

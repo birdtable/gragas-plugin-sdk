@@ -22,6 +22,10 @@ func TestAgree(t *testing.T) {
 		{"a feature the gragas lacks", `{"contract":4,"features":[]}`, "the SDK has [" + named + "], the pinned gragas has []"},
 		{"no features key", `{"contract":4}`, "lacks"},
 		{"not a document", `x`, "not one this check reads"},
+		{"names hidden", `{"names_hidden":true,"contract":4,"features":[` + all + `]}`, ""},
+		{"names hidden and a feature off", `{"names_hidden":true,"contract":4,"features":[]}`, "the pinned gragas has []"},
+		{"names hidden that is no bool", `{"names_hidden":"yes","contract":4,"features":[` + all + `]}`, "not one this check reads"},
+		{"an unknown key beside names hidden", `{"names_hidden":true,"contract":4,"features":[` + all + `],"more":1}`, "not one this check reads"},
 		{"an unknown key", `{"contract":4,"features":[` + all + `],"more":1}`, "not one this check reads"},
 	} {
 		err := contract.Agree([]byte(c.doc))
