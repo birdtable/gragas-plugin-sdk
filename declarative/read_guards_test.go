@@ -95,16 +95,26 @@ func TestTheCapOnWhatIsReadHoldsInEveryReader(t *testing.T) {
 	}
 }
 
-// TestALineOverTheLimitIsNoFinding: a line longer than 64 KiB is skipped, one
-// of that length is read.
-func TestALineOverTheLimitIsNoFinding(t *testing.T) {
+// TestALineOfTheLimitIsRead: a line of 64 KiB is read; one over it is refused (TestALineOverTheCapIsNotPassedOver).
+func TestALineOfTheLimitIsRead(t *testing.T) {
 	t.Parallel()
 	const prefix = "a.ts:1:1: error T1: "
 	at := prefix + strings.Repeat("x", 64<<10-len(prefix))
-	over := at + "x"
-	got, err := declarative.ReadDiagnostics(linesOut(), []byte(at+"\n"+over+"\n"))
+	got, err := declarative.ReadDiagnostics(linesOut(), []byte(at+"\n"))
 	if err != nil || len(got) != 1 || len(at) != 64<<10 {
-		t.Errorf("a line of the limit and one over read as %d findings, %v; want the first alone", len(got), err)
+		t.Errorf("a line of the limit read as %d findings, %v; want one", len(got), err)
+	}
+}
+
+// TestALineOverTheCapIsNotPassedOver: output with a line longer than a line is read to is refused whole, as cut output
+// is, between two lines that are findings.
+func TestALineOverTheCapIsNotPassedOver(t *testing.T) {
+	t.Parallel()
+	o := linesOut()
+	long := "a.go:2:1: error A1: " + strings.Repeat("x", 64<<10) + "\n"
+	got, err := declarative.ReadDiagnostics(o, []byte("a.go:1:1: error A1: m\n"+long+"a.go:3:1: error A1: m\n"))
+	if err == nil || !strings.Contains(err.Error(), "longer than") {
+		t.Errorf("got %d findings, err %v", len(got), err)
 	}
 }
 
