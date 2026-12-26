@@ -65,3 +65,23 @@ func TestEveryPartOfAnEntryIsInTheFileOrInNotDone(t *testing.T) {
 		}
 	}
 }
+
+// TestATrialWithNoSeverityOnAToolWithNoWarningIsSaid: the entry states no level and fails as an error, which a trial
+// is not to.
+func TestATrialWithNoSeverityOnAToolWithNoWarningIsSaid(t *testing.T) {
+	t.Parallel()
+	doc := strings.Replace(string(read(t, "testdata/bridge/plain.yaml")), "  warning: warn\n", "", 1)
+	p, err := declarative.New([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := presetEntry("a", "source", "", "go.a.1")
+	e.Trial = true
+	got, err := p.Build(rootBuild(presetRequest{ToolVersion: "2.3.0", Mark: "m", Entries: []wire.PresetEntry{e}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(got.NotDone, func(n wire.NotDone) bool { return n.Rule == "go.a.1" && n.What == "the warning level" }) {
+		t.Errorf("not done = %+v, want the warning level of go.a.1", got.NotDone)
+	}
+}

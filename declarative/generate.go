@@ -518,6 +518,9 @@ func severityWord(s model.SeverityScale, c candidate) (word, note string) {
 			return l.Name, ""
 		}
 	}
+	if c.b.Severity == "" && c.trial {
+		return "", noWarning
+	}
 	if c.b.Severity == "" || len(s.Levels) == 0 {
 		return "", ""
 	}
