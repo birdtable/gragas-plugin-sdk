@@ -46,10 +46,10 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, no-replace, go-tests, secrets, secrets-staged, secrets-plants, leak, contract, contract-plants, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants]
+    deps: [pins, no-python, no-replace, go-vet, secrets, secrets-staged, secrets-plants, leak, contract, contract-plants, go-env, env-plants, workflows, gitleaks-pair, gitleaks-pair-plants]
 
   landing:
-    desc: The lander's check on the merged tree (the push tier, run in an allowlisted environment)
+    desc: "The lander's check on the merged tree (the push tier, run in an allowlisted environment). It runs no test: a landing also waits for the job `verdict` of .github/workflows/test.yml, green at the exact head, from a run in which the job `ci` ran"
     cmds:
       # The lander runs `task landing` from its own shell, so this member re-runs the tier in an
       # allowlisted environment (gate/clean-env.sh): a task or Go switch the caller set
@@ -144,23 +144,29 @@ tasks:
   # with no go.work: the hooks' GOFLAGS=-mod=mod is unset for it, as a user's go never writes a
   # missing requirement into go.mod. A module with no Go file yet has no package to vet, and go vet
   # fails on it, so the member runs go list -m and go mod verify instead; it is not skipped.
-  go-tests:
-    desc: "The module's vet, its vet as the 32-bit target linux/386, named in full so it means the same on every host (an int constant past 32 bits does not compile there), and its tests; with no Go file yet it proves the module file and its checksums instead, and says so"
+  go-vet:
+    desc: "The module's vet, and its vet as the 32-bit target linux/386, named in full so it means the same on every host (an int constant past 32 bits does not compile there); with no Go file yet it proves the module file and its checksums instead, and says so"
     cmds:
       - cmd: |
           for f in $(git ls-files -- 'go.mod' '**/go.mod'); do
             d="$(dirname "$f")"
             # go vet fails on a module with no package ("no packages to vet"), so with no Go file the member
             # proves what there is: the module file parses and its requirements verify. It still runs, and it
-            # reads the Go files again at the next push, so the vet and the tests start with the first one.
+            # reads the Go files again at the next push, so the vet starts with the first one.
             if [ -z "$(git ls-files -- "$d/*.go")" ]; then
-              (cd "$d" && env -u GOWORK -u GOFLAGS {{.GO}} list -m && env -u GOWORK -u GOFLAGS {{.GO}} mod verify) || { echo "go-tests: $d has no Go file yet, and its go.mod does not hold" >&2; exit 1; }
-              echo "go-tests: $d has no Go file yet; its go.mod holds, and vet and test start with the first one"
+              (cd "$d" && env -u GOWORK -u GOFLAGS {{.GO}} list -m && env -u GOWORK -u GOFLAGS {{.GO}} mod verify) || { echo "go-vet: $d has no Go file yet, and its go.mod does not hold" >&2; exit 1; }
+              echo "go-vet: $d has no Go file yet; its go.mod holds, and vet starts with the first one"
               continue
             fi
-            (cd "$d" && env -u GOWORK -u GOFLAGS {{.GO}} vet ./... && env -u GOWORK -u GOFLAGS GOOS=linux GOARCH=386 {{.GO}} vet ./... && env -u GOWORK -u GOFLAGS {{.GO}} test -count=1 ./...) || { echo "go-tests: $d is red (vet, vet as the 32-bit target linux/386, or test)" >&2; exit 1; }
+            (cd "$d" && env -u GOWORK -u GOFLAGS {{.GO}} vet ./... && env -u GOWORK -u GOFLAGS GOOS=linux GOARCH=386 {{.GO}} vet ./...) || { echo "go-vet: $d is red (vet, or vet as the 32-bit target linux/386)" >&2; exit 1; }
           done
         silent: true
+
+  # In no tier: CI runs the tests (.github/workflows/test.yml), and this is for a person who wants them here.
+  go-tests:
+    desc: The module's tests
+    cmds:
+      - cmd: env -u GOWORK -u GOFLAGS {{.GO}} test -count=1 ./...
 
   contract:
     desc: The SDK's contract number and features are what the pinned gragas prints for plugin contract --json; a difference is red and names both values
