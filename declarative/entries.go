@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -72,8 +71,7 @@ func New(data []byte) (*Plugin, error) {
 // refused.
 //
 // It writes no more than that: more than one package, a project's own files and its decisions on rules are
-// refused, and an entry held to some files is not written and stands in not_done. A stands_at is
-// taken where no written value or option may be a relative path.
+// refused, and an entry held to some files is not written and stands in not_done.
 func (p *Plugin) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	if why := p.markFault(req.Mark); why != "" {
 		return wire.BuildResponse{}, plugin.Refusedf("/mark", "the mark %s", why)
@@ -84,11 +82,6 @@ func (p *Plugin) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	cs, notDone, err := p.candidates(req.Packages[0].Entries)
 	if err != nil {
 		return wire.BuildResponse{}, err
-	}
-	if req.StandsAt != "" {
-		if err := p.standsElsewhere(req.StandsAt, cs); err != nil {
-			return wire.BuildResponse{}, err
-		}
 	}
 	out := Generated{Mark: req.Mark}
 	if st := p.ad.Preset.Settings; st != nil {
@@ -103,7 +96,11 @@ func (p *Plugin) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 		generateTool(&out, p.ad, cs)
 	}
 	for _, note := range out.Notes {
-		notDone = append(notDone, noted(note, cs))
+		n := noted(note, cs)
+		if part := out.part[note]; part != "" {
+			n.What = part
+		}
+		notDone = append(notDone, n)
 	}
 	slices.SortStableFunc(notDone, func(a, b wire.NotDone) int {
 		return cmp.Or(strings.Compare(a.Rule, b.Rule), strings.Compare(a.Why, b.Why))
@@ -114,6 +111,9 @@ func (p *Plugin) Build(req wire.BuildRequest) (wire.BuildResponse, error) {
 	}
 	return resp, nil
 }
+
+// entryLeftOut is what of not_done for an entry that is in no file.
+const entryLeftOut = "the entry"
 
 // oneRootPackage refuses what this plugin cannot build from.
 func oneRootPackage(req wire.BuildRequest) error {
@@ -130,47 +130,10 @@ func oneRootPackage(req wire.BuildRequest) error {
 		return plugin.Refusedf("/changed/0", "this plugin cannot give a rule another value")
 	case len(req.Shown) > 0:
 		return plugin.Refusedf("/shown/0", "this plugin shows no file")
+	case req.StandsAt != "":
+		return plugin.Refusedf("/stands_at", "this plugin's files stand where the engine places them")
 	}
 	return nil
-}
-
-// standsElsewhere refuses a file that is to stand in the folder at and that this plugin cannot write truthfully
-// there: it writes values and options as they are given and rewrites no path, so one that may be relative to the
-// place the file is built would be read from another folder.
-func (p *Plugin) standsElsewhere(at string, cs []candidate) error {
-	if p.ad.Preset.Settings != nil {
-		return plugin.Refusedf("/stands_at", "this plugin writes its file from a hand-kept input whose paths it cannot read, so it cannot place it at %s", at)
-	}
-	for _, c := range cs {
-		if s, ok := relativePath(c.b.Value, c.b.Options); ok {
-			return plugin.Refusedf("/stands_at", "the rule %s holds %q, which may be a relative path, and this plugin cannot rewrite one for a file at %s", c.rule, s, at)
-		}
-	}
-	return nil
-}
-
-// relativePath is the first text in the decoded values that may be a relative path: "." or "..", or one that holds a
-// slash, does not start with one and names no scheme. A folder named without a slash is not seen.
-func relativePath(values ...any) (string, bool) {
-	for _, v := range values {
-		switch v := v.(type) {
-		case string:
-			if v == "." || v == ".." || strings.Contains(v, "/") && !strings.HasPrefix(v, "/") && !strings.Contains(v, "://") {
-				return v, true
-			}
-		case []any:
-			if s, ok := relativePath(v...); ok {
-				return s, true
-			}
-		case map[string]any:
-			for _, k := range slices.Sorted(maps.Keys(v)) {
-				if s, ok := relativePath(k, v[k]); ok {
-					return s, true
-				}
-			}
-		}
-	}
-	return "", false
 }
 
 // noted is a note of the writer, "<rule>: <why>", as what is not done. A note of the tool as a whole stands at the
@@ -181,7 +144,7 @@ func noted(note string, cs []candidate) wire.NotDone {
 	if !slices.ContainsFunc(cs, has) && len(cs) > 0 {
 		rule, why = string(cs[0].rule), note
 	}
-	return wire.NotDone{Rule: rule, What: "not written", Why: why}
+	return wire.NotDone{Rule: rule, What: entryLeftOut, Why: why}
 }
 
 // candidates are the entries as the candidates the moved writer takes, one for each, and what is not done of those
@@ -200,13 +163,13 @@ func (p *Plugin) candidates(entries []wire.BuildEntry) ([]candidate, []wire.NotD
 		target := model.TargetType(e.Target)
 		if !slices.Contains(p.ad.Targets, target) {
 			for _, r := range e.Rules {
-				notDone = append(notDone, wire.NotDone{Rule: r, What: "not written", Why: fmt.Sprintf("%s %s %s is not shipped: the tool does not cover that target", p.ad.Tool, target, e.Key)})
+				notDone = append(notDone, wire.NotDone{Rule: r, What: entryLeftOut, Why: fmt.Sprintf("%s %s %s is not shipped: the tool does not cover that target", p.ad.Tool, target, e.Key)})
 			}
 			continue
 		}
 		if len(e.Files) > 0 || len(e.Exempt) > 0 {
 			for _, r := range e.Rules {
-				notDone = append(notDone, wire.NotDone{Rule: r, What: "not written", Why: fmt.Sprintf("%s %s %s is held to some files, and this plugin writes one file for them all", p.ad.Tool, target, e.Key)})
+				notDone = append(notDone, wire.NotDone{Rule: r, What: entryLeftOut, Why: fmt.Sprintf("%s %s %s is held to some files, and this plugin writes one file for them all", p.ad.Tool, target, e.Key)})
 			}
 			continue
 		}

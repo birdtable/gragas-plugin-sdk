@@ -1,11 +1,13 @@
 package declarative_test
 
 import (
+	"cmp"
 	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas-plugin-sdk/declarative"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -26,6 +28,7 @@ func TestABuildOfMoreThanOneRootPackageOrOfDecisionsIsRefused(t *testing.T) {
 		"a level":         {func(r *wire.BuildRequest) { r.Level = []wire.RuleLevel{{Rule: "r"}} }, "/level/0"},
 		"a change":        {func(r *wire.BuildRequest) { r.Changed = []wire.RuleChange{{Rule: "r"}} }, "/changed/0"},
 		"a shown change":  {func(r *wire.BuildRequest) { r.Shown = []wire.RuleChange{{Rule: "r"}} }, "/shown/0"},
+		"stands at":       {func(r *wire.BuildRequest) { r.StandsAt = "x" }, "/stands_at"},
 	} {
 		req := wire.BuildRequest{ToolVersion: "2.3.0", Mark: "m", Packages: []wire.BuildPackage{{}}}
 		c.edit(&req)
@@ -52,7 +55,7 @@ func TestAnEntryHeldToSomeFilesIsNotWrittenAndSaysSo(t *testing.T) {
 	for _, n := range got.NotDone {
 		rules = append(rules, n.Rule+" "+n.What)
 	}
-	if want := []string{"go.b.1 not written", "go.c.1 not written"}; !reflect.DeepEqual(rules, want) {
+	if want := []string{"go.b.1 the entry", "go.c.1 the entry"}; !reflect.DeepEqual(rules, want) {
 		t.Errorf("not done = %q, want %q", rules, want)
 	}
 	if text := got.Files[0].Text; text != "# m\nversion: \"2\"\nruleDirs:\n  - rules\nrules:\n  - a\n" {
@@ -98,31 +101,36 @@ func TestEveryRuleOfAnEntryThatIsNotWrittenIsInNotDone(t *testing.T) {
 	}
 }
 
-// TestAFileThatStandsElsewhereIsBuiltOnlyWhereItHoldsNoRelativePath: the plugin writes values and options as they are
-// given, so below a stands_at it builds a file with no relative path, and refuses one that may hold one, by its rule.
-// Planted failure: the path written as it was, so the tool reads it from another folder.
-func TestAFileThatStandsElsewhereIsBuiltOnlyWhereItHoldsNoRelativePath(t *testing.T) {
+// TestWhatIsNotDoneNamesThePartAndNeverAnEntryThatIsWritten: not_done says which part is not done: the entry where it
+// is left out, and otherwise the part of a written entry. Planted failure: a written rule reported as not written.
+func TestWhatIsNotDoneNamesThePartAndNeverAnEntryThatIsWritten(t *testing.T) {
 	t.Parallel()
-	p := newPlugin(t, "testdata/bridge/plain.yaml")
-	request := func(standsAt, value string) wire.BuildRequest {
-		e := presetEntry("a", "source", "error", "go.a.1")
-		e.Value = json.RawMessage(value)
-		req := rootBuild(presetRequest{ToolVersion: "2.3.0", Mark: "m", Entries: []wire.PresetEntry{e}})
-		req.StandsAt = standsAt
-		return req
-	}
-	for _, value := range []string{`1`, `"error"`, `"https://example.org/a"`, `"/abs/path"`} {
-		if _, err := p.Build(request("web", value)); err != nil {
-			t.Errorf("value %s: %v", value, err)
+	plain := string(read(t, "testdata/bridge/plain.yaml"))
+	for name, c := range map[string]struct {
+		drop, table, severity string
+		target                wire.Target
+		trial                 bool
+		what                  string
+	}{
+		"left out":          {"", "", "error", "docs", false, "the entry"},
+		"no warning level":  {"  warning: warn\n", "", "error", "source", true, "the warning level"},
+		"no such severity":  {"", "", "info", "source", false, "the severity"},
+		"no severity table": {"    severity_item:\n      shape: list\n      key: /linters\n      key_form: list\n      level: /level\n", "  form: table\n", "error", "source", true, "the severity table"},
+	} {
+		p, err := declarative.New([]byte(strings.Replace(strings.Replace(plain, c.drop, "", 1), "  form: level\n", cmp.Or(c.table, "  form: level\n"), 1)))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
 		}
-	}
-	for _, value := range []string{`"./a"`, `".."`, `["ok", "src/x"]`, `{"in": {"^src/": 1}}`} {
-		_, err := p.Build(request("web", value))
-		if e, ok := err.(*wire.Error); !ok || e.Code != wire.CodeRefused || e.Path != "/stands_at" || !strings.Contains(e.Message, "go.a.1") {
-			t.Errorf("value %s: %v, want refused at /stands_at naming go.a.1", value, err)
+		e := presetEntry("a", c.target, wire.Severity(c.severity), "go.a.1")
+		e.Trial = c.trial
+		got, err := p.Build(rootBuild(presetRequest{ToolVersion: "2.3.0", Mark: "m", Entries: []wire.PresetEntry{e}}))
+		if err != nil || len(got.NotDone) != 1 || got.NotDone[0].What != c.what {
+			t.Errorf("%s: not done %+v, err %v, want one of %q", name, got.NotDone, err, c.what)
+			continue
 		}
-		if _, err := p.Build(request("", value)); err != nil {
-			t.Errorf("value %s built in place: %v", value, err)
+		if written := strings.Contains(got.Files[0].Text, " a\n"); written == (c.what == "the entry") {
+			t.Errorf("%s: the entry is written: %v\n%s", name, written, got.Files[0].Text)
 		}
 	}
 }

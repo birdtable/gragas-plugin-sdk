@@ -60,6 +60,8 @@ type Generated struct {
 	// Notes name, in the engine's words, each binding not shipped and each
 	// entry written other than as the rulebook states it. They hold no date.
 	Notes []string
+	// part is, by note, the part that is not done of an entry that is written; a note not in it leaves the entry out.
+	part map[string]string
 }
 
 const (
@@ -84,6 +86,17 @@ type candidate struct {
 }
 
 // note adds "<rule>: <why>" to out, once under each rule of the candidate.
+// noteOn is note for an entry that is written, naming the part of it that is not.
+func (c candidate) noteOn(out *Generated, part, why string) {
+	if out.part == nil {
+		out.part = map[string]string{}
+	}
+	for _, r := range append([]model.RuleID{c.rule}, c.also...) {
+		out.part[string(r)+": "+why] = part
+	}
+	c.note(out, why)
+}
+
 func (c candidate) note(out *Generated, why string) {
 	for _, r := range append([]model.RuleID{c.rule}, c.also...) {
 		out.Notes = append(out.Notes, string(r)+": "+why)
@@ -296,7 +309,11 @@ func (d *toolDoc) add(c candidate) {
 	}
 	word, note := severityWord(d.ad.Severities, c)
 	if note != "" {
-		c.note(d.out, where+": "+note)
+		part := "the severity"
+		if note == noWarning {
+			part = "the warning level"
+		}
+		c.noteOn(d.out, part, where+": "+note)
 	}
 	if d.ad.Severities.Form == model.SeverityTable {
 		word = d.tabled(c, word)
@@ -369,7 +386,7 @@ func (d *toolDoc) tabled(c candidate, word string) string {
 	if pl.SeverityTable == "" || pl.SeverityItem.Shape == "" {
 		if !d.noted {
 			d.noted = true
-			d.out.Notes = append(d.out.Notes, c.b.Tool+": no severity table is written: the adapter gives no shape for its items")
+			c.noteOn(d.out, "the severity table", c.b.Tool+": no severity table is written: the adapter gives no shape for its items")
 		}
 		return ""
 	}

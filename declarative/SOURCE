@@ -88,5 +88,5 @@ The declarative package has no go.mod of its own: it is one module with the rest
        internal/ordered/scalars_once_test.go and read_once_internal_test.go are new: their rows.
  16. An entry that several rules hold: generate.go's candidate gains also, the other rules, and note, which adds a note once under each rule; add writes its notes through it, and generate_settings.go's note for a key that is
        no linter name starts with the rule, not the tool. collect's candidate literal is keyed. entries.go fills also and names every rule in not_done.
- 17. Contract 4's stands_at: entries.go's Build takes it where no written value or option may be a relative path ("." or "..", or a text with a slash that starts with none and names no scheme), and refuses it
-       at /stands_at naming the rule otherwise, and for an adapter with a settings input; a folder named without a slash is not seen. Empty is where the file is built. gragas's own link has no such member.
+ 17. Contract 4's not_done: what names the part that is not done, "the entry" where it is left out, and "the warning level", "the severity" or "the severity table" of one that is written. generate.go's Generated keeps the part by note
+       (noteOn), and entries.go's Build reads it.
