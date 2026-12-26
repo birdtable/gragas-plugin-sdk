@@ -79,6 +79,15 @@ type candidate struct {
 	rule  model.RuleID
 	trial bool
 	b     model.Binding
+	// also are the other rules of an entry that several rules hold: what is not done of it is noted under each.
+	also []model.RuleID
+}
+
+// note adds "<rule>: <why>" to out, once under each rule of the candidate.
+func (c candidate) note(out *Generated, why string) {
+	for _, r := range append([]model.RuleID{c.rule}, c.also...) {
+		out.Notes = append(out.Notes, string(r)+": "+why)
+	}
 }
 
 // Generate writes the preset files of the book, one per tool, each whole and
@@ -157,7 +166,7 @@ func collect(out *Generated, book model.Book, adapters map[string]model.Adapter,
 			case !slices.Contains(ad.Targets, b.Target):
 				out.Notes = append(out.Notes, where+" is not shipped: the tool does not cover that target")
 			default:
-				byTool[b.Tool] = append(byTool[b.Tool], candidate{r.ID, r.Status == model.Trial, b})
+				byTool[b.Tool] = append(byTool[b.Tool], candidate{rule: r.ID, trial: r.Status == model.Trial, b: b})
 			}
 		}
 	}
@@ -279,15 +288,15 @@ func partOtherwise(a, b model.Binding) string {
 // add writes one candidate's entry, or names why it is not written.
 func (d *toolDoc) add(c candidate) {
 	pl := d.ad.Preset.Placement
-	where := fmt.Sprintf("%s: %s %s %s", c.rule, c.b.Tool, c.b.Target, c.b.Key)
+	where := fmt.Sprintf("%s %s %s", c.b.Tool, c.b.Target, c.b.Key)
 	first, dup := d.seen[c.b.Key]
 	if dup && !sameEntry(first.b, c.b) {
-		d.out.Notes = append(d.out.Notes, fmt.Sprintf("%s is not written: %s already sets the entry's %s otherwise", where, first.rule, partOtherwise(first.b, c.b)))
+		c.note(d.out, fmt.Sprintf("%s is not written: %s already sets the entry's %s otherwise", where, first.rule, partOtherwise(first.b, c.b)))
 		return
 	}
 	word, note := severityWord(d.ad.Severities, c)
 	if note != "" {
-		d.out.Notes = append(d.out.Notes, where+": "+note)
+		c.note(d.out, where+": "+note)
 	}
 	if d.ad.Severities.Form == model.SeverityTable {
 		word = d.tabled(c, word)
@@ -295,16 +304,16 @@ func (d *toolDoc) add(c candidate) {
 	file := d.ad.Preset.Path
 	switch {
 	case d.ad.Preset.Format == model.PresetJS && (c.b.Key == protoKey || hasProtoKey(toOrdered(c.b.Value)) || hasProtoKey(toOrdered(c.b.Options))):
-		d.out.Notes = append(d.out.Notes, where+" is not written: a JS object literal reads the key "+protoKey+" as the prototype, not as a property")
+		c.note(d.out, where+" is not written: a JS object literal reads the key "+protoKey+" as the prototype, not as a property")
 		return
 	case pl.Shape == model.ShapeDocuments:
 		if option, place := topClash(pl, c.b); option != "" {
-			d.out.Notes = append(d.out.Notes, fmt.Sprintf("%s is not written: its option %q is where placement.%s writes", where, option, place))
+			c.note(d.out, fmt.Sprintf("%s is not written: its option %q is where placement.%s writes", where, option, place))
 			return
 		}
 		d.docs[c.b.Key] = entryDoc(pl, c.b, word)
 	case pl.Shape == model.ShapeFiles && !safeFile.MatchString(c.b.Key):
-		d.out.Notes = append(d.out.Notes, where+" is not written: the key is no file name")
+		c.note(d.out, where+" is not written: the key is no file name")
 		return
 	case pl.Shape == model.ShapeFiles:
 		file = pl.Dir + "/" + c.b.Key + extension(file)
@@ -312,11 +321,11 @@ func (d *toolDoc) add(c candidate) {
 		// system folds case, and the later write would replace the first
 		// entry's whole file: the first stays written.
 		if other, ok := d.folded[strings.ToLower(c.b.Key)]; ok && other.b.Key != c.b.Key {
-			d.out.Notes = append(d.out.Notes, fmt.Sprintf("%s is not written: its key %s and %s's key %s are one file, %s, on a file system that folds case", where, c.b.Key, other.rule, other.b.Key, file))
+			c.note(d.out, fmt.Sprintf("%s is not written: its key %s and %s's key %s are one file, %s, on a file system that folds case", where, c.b.Key, other.rule, other.b.Key, file))
 			return
 		}
 		if option, place := topClash(pl, c.b); option != "" {
-			d.out.Notes = append(d.out.Notes, fmt.Sprintf("%s is not written: its option %q is where placement.%s writes", where, option, place))
+			c.note(d.out, fmt.Sprintf("%s is not written: its option %q is where placement.%s writes", where, option, place))
 			return
 		}
 		d.files[file] = entryDoc(pl, c.b, word)

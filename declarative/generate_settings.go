@@ -57,7 +57,7 @@ func generateSettings(out *Generated, ad model.Adapter, cs []candidate, text []b
 			continue
 		}
 		if !linterName.MatchString(c.b.Key) {
-			out.Notes = append(out.Notes, fmt.Sprintf("%s: the binding of %s at %q is not written: the key is no linter name", ad.Tool, c.rule, c.b.Key))
+			c.note(out, fmt.Sprintf("%s %s %s is not written: the key is no linter name", ad.Tool, c.b.Target, c.b.Key))
 			continue
 		}
 		if !slices.Contains(byKey[c.b.Key], string(c.rule)) {

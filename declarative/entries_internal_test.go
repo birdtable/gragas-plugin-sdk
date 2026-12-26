@@ -43,7 +43,7 @@ func TestAnEntryIsABindingOfTheAdaptersTool(t *testing.T) {
 		t.Fatalf("err %v, notes %+v", err, notes)
 	}
 	want := []candidate{
-		{rule: "go.a.1", b: model.Binding{Tool: "lint-a", Target: "source", Key: "a", Severity: "error"}},
+		{rule: "go.a.1", also: []model.RuleID{"go.a.2"}, b: model.Binding{Tool: "lint-a", Target: "source", Key: "a", Severity: "error"}},
 		{rule: "go.b.1", trial: true, b: model.Binding{Tool: "lint-a", Target: "config", Key: "b", Severity: "warning", Value: int64(300),
 			Options: map[string]any{"n": int64(2), "f": 0.5, "l": []any{"x", nil}, "o": map[string]any{"k": true}}}},
 		{rule: "go.c.1", b: model.Binding{Tool: "lint-a", Target: "source", Key: "c"}},
@@ -54,8 +54,8 @@ func TestAnEntryIsABindingOfTheAdaptersTool(t *testing.T) {
 	}
 }
 
-// TestAnEntryOfATargetTheToolDoesNotCoverIsNotShippedAndSaysSo: the words are gragas's collect's, with the entry's first
-// rule, and the entry is no candidate.
+// TestAnEntryOfATargetTheToolDoesNotCoverIsNotShippedAndSaysSo: the words are gragas's collect's, under each rule of
+// the entry's rule, and the entry is no candidate.
 func TestAnEntryOfATargetTheToolDoesNotCoverIsNotShippedAndSaysSo(t *testing.T) {
 	t.Parallel()
 	cs, notes, err := plain(t).candidates(be([]wire.PresetEntry{{Key: "k", Target: "prose", Rules: []string{"go.d.1"}}}))

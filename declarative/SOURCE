@@ -86,3 +86,5 @@ The declarative package has no go.mod of its own: it is one module with the rest
  15. internal/ordered/scalars.go gains ParseStrictScalars, ParseStrict's value and the list of scalars from one decode of the document, with ParseStrict's refusals in its order and words; read.go's
        configDocument (the yaml case) and apart use it, so a YAML config document is decoded once and not three times. Scalars, which had no caller left, is taken out.
        internal/ordered/scalars_once_test.go and read_once_internal_test.go are new: their rows.
+ 16. An entry that several rules hold: generate.go's candidate gains also, the other rules, and note, which adds a note once under each rule; add writes its notes through it, and generate_settings.go's note for a key that is
+       no linter name starts with the rule, not the tool. collect's candidate literal is keyed. entries.go fills also and names every rule in not_done.

@@ -1,6 +1,7 @@
 package declarative_test
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -56,5 +57,43 @@ func TestAnEntryHeldToSomeFilesIsNotWrittenAndSaysSo(t *testing.T) {
 	}
 	if text := got.Files[0].Text; text != "# m\nversion: \"2\"\nruleDirs:\n  - rules\nrules:\n  - a\n" {
 		t.Errorf("file = %q, want the entry a alone", text)
+	}
+}
+
+// TestEveryRuleOfAnEntryThatIsNotWrittenIsInNotDone: an entry held by two rules that is not written stands in not_done
+// once under each, whichever step leaves it out.
+func TestEveryRuleOfAnEntryThatIsNotWrittenIsInNotDone(t *testing.T) {
+	t.Parallel()
+	two := func(key string, target wire.Target) wire.PresetEntry {
+		e := presetEntry(key, target, "error", "go.a.1")
+		e.Rules = []string{"go.a.1", "go.b.1"}
+		return e
+	}
+	settings := []wire.File{{Path: "settings.yml", Data: wire.Bytes{Data: []byte("enable:\n  # lint:begin\n  # lint:end\n")}}}
+	clash := two("k", "source")
+	clash.Value = json.RawMessage(`2`)
+	for name, c := range map[string]struct {
+		adapter string
+		inputs  []wire.File
+		entries []wire.BuildEntry
+	}{
+		"held to some files":   {"testdata/bridge/plain.yaml", nil, []wire.BuildEntry{{PresetEntry: two("k", "source"), Files: []string{"x/**"}}}},
+		"a target not covered": {"testdata/bridge/plain.yaml", nil, []wire.BuildEntry{{PresetEntry: two("k", "prose")}}},
+		"a note of the writer": {"testdata/bridge/plain.yaml", nil, []wire.BuildEntry{{PresetEntry: presetEntry("k", "source", "error", "go.0.1")}, {PresetEntry: clash}}},
+		"a note of the settings": {"testdata/clean.yaml", settings, []wire.BuildEntry{
+			{PresetEntry: presetEntry("ok", "source", "error", "go.0.1")}, {PresetEntry: two("no linter!", "source")}}},
+	} {
+		got, err := newPlugin(t, c.adapter).Build(wire.BuildRequest{ToolVersion: "2.3.0", Mark: "m", Inputs: c.inputs,
+			Packages: []wire.BuildPackage{{Entries: c.entries}}})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		var rules []string
+		for _, n := range got.NotDone {
+			rules = append(rules, n.Rule)
+		}
+		if want := []string{"go.a.1", "go.b.1"}; !reflect.DeepEqual(rules, want) {
+			t.Errorf("%s: not done = %+v, want one under each of %q", name, got.NotDone, want)
+		}
 	}
 }

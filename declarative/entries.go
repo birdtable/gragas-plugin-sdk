@@ -133,7 +133,8 @@ func oneRootPackage(req wire.BuildRequest) error {
 // first entry's rule, so that it is not lost.
 func noted(note string, cs []candidate) wire.NotDone {
 	rule, why, _ := strings.Cut(note, ": ")
-	if !slices.ContainsFunc(cs, func(c candidate) bool { return string(c.rule) == rule }) && len(cs) > 0 {
+	has := func(c candidate) bool { return string(c.rule) == rule || slices.Contains(c.also, model.RuleID(rule)) }
+	if !slices.ContainsFunc(cs, has) && len(cs) > 0 {
 		rule, why = string(cs[0].rule), note
 	}
 	return wire.NotDone{Rule: rule, What: "not written", Why: why}
@@ -148,13 +149,21 @@ func (p *Plugin) candidates(entries []wire.BuildEntry) ([]candidate, []wire.NotD
 	for i, e := range entries {
 		at := fmt.Sprintf("/packages/0/entries/%d", i)
 		rule := model.RuleID(e.Rules[0])
+		var also []model.RuleID
+		for _, r := range e.Rules[1:] {
+			also = append(also, model.RuleID(r))
+		}
 		target := model.TargetType(e.Target)
 		if !slices.Contains(p.ad.Targets, target) {
-			notDone = append(notDone, wire.NotDone{Rule: e.Rules[0], What: "not written", Why: fmt.Sprintf("%s %s %s is not shipped: the tool does not cover that target", p.ad.Tool, target, e.Key)})
+			for _, r := range e.Rules {
+				notDone = append(notDone, wire.NotDone{Rule: r, What: "not written", Why: fmt.Sprintf("%s %s %s is not shipped: the tool does not cover that target", p.ad.Tool, target, e.Key)})
+			}
 			continue
 		}
 		if len(e.Files) > 0 || len(e.Exempt) > 0 {
-			notDone = append(notDone, wire.NotDone{Rule: e.Rules[0], What: "not written", Why: fmt.Sprintf("%s %s %s is held to some files, and this plugin writes one file for them all", p.ad.Tool, target, e.Key)})
+			for _, r := range e.Rules {
+				notDone = append(notDone, wire.NotDone{Rule: r, What: "not written", Why: fmt.Sprintf("%s %s %s is held to some files, and this plugin writes one file for them all", p.ad.Tool, target, e.Key)})
+			}
 			continue
 		}
 		severity := model.Severity(e.Severity)
@@ -186,7 +195,7 @@ func (p *Plugin) candidates(entries []wire.BuildEntry) ([]candidate, []wire.NotD
 			}
 		}
 		b := model.Binding{Tool: p.ad.Tool, Target: target, Key: e.Key, Value: value, Options: options, Severity: severity}
-		cs = append(cs, candidate{rule: rule, trial: e.Trial, b: b})
+		cs = append(cs, candidate{rule: rule, also: also, trial: e.Trial, b: b})
 	}
 	return cs, notDone, nil
 }
