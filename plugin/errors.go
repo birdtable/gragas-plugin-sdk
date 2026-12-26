@@ -13,15 +13,15 @@ func Unsupportedf(format string, args ...any) error {
 }
 
 // Unreadablef is an error of the code unreadable: the tool's output does not fit. path is a JSON pointer into
-// the request body to the result at fault, for example /have/0/stdout. Valid in plan after round 0, entries and
-// findings.
+// the request body to the result at fault, for example /have/0/stdout. Valid in plan after round 0, entries,
+// findings, compare, report and comments.
 func Unreadablef(path, format string, args ...any) error {
 	return &wire.Error{Code: wire.CodeUnreadable, Message: msg(format, args), Path: path}
 }
 
 // Refusedf is an error of the code refused: an input the plugin will not handle, a config that loads code or an
-// option it cannot write. path is a JSON pointer into the request body, for example /entries/3/options. Valid in
-// plan and preset.
+// option it cannot write. path is a JSON pointer into the request body, for example /packages/0/entries/3/options. Valid in
+// plan and build.
 func Refusedf(path, format string, args ...any) error {
 	return &wire.Error{Code: wire.CodeRefused, Message: msg(format, args), Path: path}
 }

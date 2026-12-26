@@ -31,7 +31,7 @@ func call(t *testing.T, impl plugin.Plugin, request string) (out []byte, ok json
 	return buf.Bytes(), resp.OK, resp.Error
 }
 
-// req is a request of op with body, in contract 3.
+// req is a request of op with body, in contract 4.
 func req(op, body string) string {
 	return `{"contract":4,"features":[],"op":"` + op + `","body":` + body + `}`
 }

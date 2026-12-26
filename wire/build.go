@@ -117,7 +117,9 @@ type BuildRequest struct {
 	Level       []RuleLevel      `json:"level"`
 	Changed     []RuleChange     `json:"changed"`
 	Shown       []RuleChange     `json:"shown"`
-	StandsAt    string           `json:"stands_at,omitempty"`
+	// StandsAt is the folder, from the repository's root, where the built files are to stand. Empty means where they
+	// are built, below .gragas/presets/<tool>/, and never the root.
+	StandsAt string `json:"stands_at,omitempty"`
 }
 
 // BuiltFile is a file of a build: a path and its text, written byte for byte.
