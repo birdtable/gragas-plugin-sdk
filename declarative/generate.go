@@ -281,17 +281,19 @@ func generateTool(out *Generated, ad model.Adapter, cs []candidate) {
 }
 
 // sameEntry says whether two bindings of an entry state it alike.
-func sameEntry(a, b model.Binding) bool {
-	return fmt.Sprintf("%#v %#v %q", a.Value, a.Options, a.Severity) == fmt.Sprintf("%#v %#v %q", b.Value, b.Options, b.Severity)
+func sameEntry(a, b candidate) bool {
+	return a.trial == b.trial && fmt.Sprintf("%#v %#v %q", a.b.Value, a.b.Options, a.b.Severity) == fmt.Sprintf("%#v %#v %q", b.b.Value, b.b.Options, b.b.Severity)
 }
 
-// partOtherwise names the first part, of value, options and severity, that
+// partOtherwise names the first part, of value, options, severity and trial, that
 // two bindings of an entry state otherwise; sameEntry has found one.
-func partOtherwise(a, b model.Binding) string {
+func partOtherwise(a, b candidate) string {
 	switch {
-	case fmt.Sprintf("%#v", a.Value) != fmt.Sprintf("%#v", b.Value):
+	case fmt.Sprintf("%#v %#v %q", a.b.Value, a.b.Options, a.b.Severity) == fmt.Sprintf("%#v %#v %q", b.b.Value, b.b.Options, b.b.Severity):
+		return "trial level"
+	case fmt.Sprintf("%#v", a.b.Value) != fmt.Sprintf("%#v", b.b.Value):
 		return "value"
-	case fmt.Sprintf("%#v", a.Options) != fmt.Sprintf("%#v", b.Options):
+	case fmt.Sprintf("%#v", a.b.Options) != fmt.Sprintf("%#v", b.b.Options):
 		return "options"
 	}
 	return "severity"
@@ -302,8 +304,8 @@ func (d *toolDoc) add(c candidate) {
 	pl := d.ad.Preset.Placement
 	where := fmt.Sprintf("%s %s %s", c.b.Tool, c.b.Target, c.b.Key)
 	first, dup := d.seen[c.b.Key]
-	if dup && !sameEntry(first.b, c.b) {
-		c.note(d.out, fmt.Sprintf("%s is not written: %s already sets the entry's %s otherwise", where, first.rule, partOtherwise(first.b, c.b)))
+	if dup && !sameEntry(first, c) {
+		c.note(d.out, fmt.Sprintf("%s is not written: %s already sets the entry's %s otherwise", where, first.rule, partOtherwise(first, c)))
 		return
 	}
 	word, note := severityWord(d.ad.Severities, c)

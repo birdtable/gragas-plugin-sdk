@@ -107,3 +107,25 @@ func TestAStatedErrorIsSaidWhereTheDefaultIsWeaker(t *testing.T) {
 		t.Errorf("not done = %+v, want the severity of go.a.1", got.NotDone)
 	}
 }
+
+// TestATrialAtOneTargetOfAKeyIsSaid: two entries of one key that differ only in trial are not one entry.
+func TestATrialAtOneTargetOfAKeyIsSaid(t *testing.T) {
+	t.Parallel()
+	// A preset with a place for a severity, so the first entry is written whole.
+	plain := string(read(t, "testdata/bridge/plain.yaml"))
+	before, rest, _ := strings.Cut(plain, "  placement:\n")
+	_, after, _ := strings.Cut(rest, "  wiring:\n")
+	p, err := declarative.New([]byte(before + "  placement:\n    shape: object\n    each: /rules\n    severity: /s\n  wiring:\n" + after))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stands, tried := presetEntry("a", "source", "error", "go.a.1"), presetEntry("a", "config", "error", "go.a.2")
+	tried.Trial = true
+	got, err := p.Build(rootBuild(presetRequest{ToolVersion: "2.3.0", Mark: "m", Entries: []wire.PresetEntry{stands, tried}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(got.NotDone, func(n wire.NotDone) bool { return n.Rule == "go.a.2" }) {
+		t.Errorf("not done = %+v, want go.a.2 named", got.NotDone)
+	}
+}
