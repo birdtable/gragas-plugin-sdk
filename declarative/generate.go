@@ -85,7 +85,6 @@ type candidate struct {
 	also []model.RuleID
 }
 
-// note adds "<rule>: <why>" to out, once under each rule of the candidate.
 // noteOn is note for an entry that is written, naming the part of it that is not.
 func (c candidate) noteOn(out *Generated, part, why string) {
 	if out.part == nil {
@@ -97,6 +96,7 @@ func (c candidate) noteOn(out *Generated, part, why string) {
 	c.note(out, why)
 }
 
+// note adds "<rule>: <why>" to out, once under each rule of the candidate.
 func (c candidate) note(out *Generated, why string) {
 	for _, r := range append([]model.RuleID{c.rule}, c.also...) {
 		out.Notes = append(out.Notes, string(r)+": "+why)
