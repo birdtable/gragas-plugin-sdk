@@ -365,7 +365,9 @@ type Entry struct {
 	Severity Severity `json:"severity,omitempty"`
 	Value    Value    `json:"value,omitempty"`
 	Options  Value    `json:"options,omitempty"`
-	Except   []Except `json:"except,omitempty"`
+	// Except is absent when nil and [] when empty: a plugin whose manifest needs entry-except sends it in every
+	// entry, [] where there is none.
+	Except []Except `json:"except,omitzero"`
 }
 
 // Except is where an entry is set otherwise for some files: its files by Files or by Outside, one of the two,

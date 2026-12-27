@@ -152,7 +152,37 @@ func TestAnAbsentValueIsNotANullValue(t *testing.T) {
 	}
 }
 
-// TestTheConfigPathAndRefusalListMembersAreCarried: gathered has config_path, and the feature refusal-list adds
+// TestAnEmptyExceptIsSentAndAnUnsetOneIsNot: the engine tells an entry that says it has no exception from one that
+// says nothing about them, so [] is written and nil is not.
+func TestAnEmptyExceptIsSentAndAnUnsetOneIsNot(t *testing.T) {
+	t.Parallel()
+	off := false
+	for _, c := range []struct {
+		except []wire.Except
+		want   string
+	}{
+		{nil, `{"key":"k","on":true}`},
+		{[]wire.Except{}, `{"key":"k","on":true,"except":[]}`},
+		{[]wire.Except{{Files: []string{"a/**"}, On: &off}}, `{"key":"k","on":true,"except":[{"files":["a/**"],"on":false}]}`},
+	} {
+		b, err := json.Marshal(wire.Entry{Key: "k", On: true, Except: c.except})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(b) != c.want {
+			t.Errorf("written as %s, want %s", b, c.want)
+		}
+		var back wire.Entry
+		if err := json.Unmarshal(b, &back); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(back.Except, c.except) {
+			t.Errorf("%s read back as %#v, want %#v", b, back.Except, c.except)
+		}
+	}
+}
+
+// TestTheConfigPathAndRefusalListMembersAreCarried:gathered has config_path, and the feature refusal-list adds
 // refusals to an error. A type without the member drops it with no word said.
 func TestTheConfigPathAndRefusalListMembersAreCarried(t *testing.T) {
 	t.Parallel()
