@@ -182,7 +182,7 @@ func TestAnEmptyExceptIsSentAndAnUnsetOneIsNot(t *testing.T) {
 	}
 }
 
-// TestTheConfigPathAndRefusalListMembersAreCarried:gathered has config_path, and the feature refusal-list adds
+// TestTheConfigPathAndRefusalListMembersAreCarried: gathered has config_path, and the feature refusal-list adds
 // refusals to an error. A type without the member drops it with no word said.
 func TestTheConfigPathAndRefusalListMembersAreCarried(t *testing.T) {
 	t.Parallel()
