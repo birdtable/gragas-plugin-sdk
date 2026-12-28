@@ -19,6 +19,7 @@ a mark missing) as a `bug` that says where.
 | `contract` | the contract number, the three schemas as copied, and `PIN`, the one line naming the gragas commit they were copied at |
 | `sarif` | SARIF output to findings |
 | `scratch` | cutting the scratch folder from a printed path |
+| `plugintest` | for a plugin's own tests: `Cases` holds the saved cases a plugin makes from Go values, `Replay` those whose requests are on disk, and `Answer` serves one request. No package that a plugin's `main` links may import it |
 | `sample` | a sample plugin on `Serve`, `sample/cmd/tidy` its main |
 
 The module names no tool: the plugins' folders do.
