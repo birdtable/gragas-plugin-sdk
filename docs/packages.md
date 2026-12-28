@@ -1,7 +1,8 @@
 # The SDK packages
 
-The Go SDK a plugin for gragas is written on. One module, `github.com/birdtable/gragas-plugin-sdk`. Every package but
-`declarative` is standard library only, so it builds for `wasip1` with standard Go and runs natively under `go test`.
+The Go SDK a plugin for gragas is written on. One module, `github.com/birdtable/gragas-plugin-sdk`. Every public
+package but `declarative` and `declarative/harness` is standard library only, so it builds for `wasip1` with standard
+Go and runs natively under `go test`.
 
 A plugin implements `plugin.Plugin`, embeds `plugin.Unsupported` for the operations it does not provide, and calls
 `plugin.Serve` from `main`. The SDK reads one request from stdin, calls the operation and writes one answer to
@@ -13,6 +14,7 @@ a mark missing) as a `bug` that says where.
 |---|---|
 | `plugin` | `Serve`, `ServeIO`, the interface `Plugin`, `Unsupported`, and the errors `Unsupportedf`, `Unreadablef`, `Refusedf`, `Bugf`, and `RefuseUnsafePath` and `RefuseUnsafePaths`, which refuse a config path that would land outside the scratch folder |
 | `declarative` | the declarative adapter's reader and writer, the tool version range (`ParseRange`, `InRange`), and `Guard`, which answers unsupported for a tool version outside a plugin's range in each of the operations that name a tool version |
+| `declarative/harness` | `ReadHarness`, which reads the manifest of an agent harness's plugin, and `Harness`, `FilePattern` and `Hook`, what it holds |
 | `wire` | the types of the wire schema |
 | `contract` | the contract number, the two schemas as copied, and `PIN`, the one line naming the gragas commit they were copied at |
 | `sarif` | SARIF output to findings |
