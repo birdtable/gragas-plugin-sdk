@@ -3,7 +3,9 @@
 // requests are on disk calls Replay.
 //
 // Both hold response.json byte for byte, in the one form they write: the answer indented by two spaces, with one
-// newline at its end. The order of an answer's members and the spelling of its numbers are the plugin's own.
+// newline at its end. The order of an answer's members and the spelling of its numbers are the plugin's own. The
+// repository that holds the files checks them out with \n on every system, as `* text=auto eol=lf` in its
+// .gitattributes does.
 //
 // What gragas's plugin test checks of a built bundle is not here: the digest, a second run and an unknown field.
 //
