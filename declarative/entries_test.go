@@ -70,7 +70,10 @@ func TestWithNoMarkAskedForTheFileKeepsGragassOwn(t *testing.T) {
 }
 
 // TestAnAdapterWithASettingsInputIsWrittenFromThatInput: the list is spliced between the input's two marker lines, each
-// entry with its rule; a request without the input, or with content between the markers, is refused at its pointer.
+// entry with its rule and at the begin line's indent, and every byte outside them is kept, a line end \r\n too; a request
+// without the input, with content between the markers, or with a marker missing, twice or out of order, is refused at its
+// pointer in words that say which.
+// Risk: a settings file loses a line of its owner's, or its owner is told of the wrong fault.
 func TestAnAdapterWithASettingsInputIsWrittenFromThatInput(t *testing.T) {
 	t.Parallel()
 	p := newPlugin(t, "testdata/clean.yaml")
@@ -83,19 +86,31 @@ func TestAnAdapterWithASettingsInputIsWrittenFromThatInput(t *testing.T) {
 	if err != nil || len(resp.Files) != 1 || resp.Files[0].Path != "lint-a.yml" || resp.Files[0].Text != want {
 		t.Errorf("files = %+v, err %v, want\n%s", resp.Files, err, want)
 	}
+	resp, err = built(p, presetRequest{ToolVersion: "2.3.0", Mark: "gragas:preset", Entries: entries, Inputs: in("base: 1\r\n\t# lint:begin\r\n# lint:end\r\nmore: 2")})
+	const crlf = "# gragas:preset\nbase: 1\r\n\t# lint:begin\r\n\t- max-len # go.b.1\n\t- no-eval # go.a.1\n# lint:end\r\nmore: 2"
+	if err != nil || len(resp.Files) != 1 || resp.Files[0].Text != crlf {
+		t.Errorf("lines that end \\r\\n: files = %+v, err %v, want %q", resp.Files, err, crlf)
+	}
 	for name, c := range map[string]struct {
 		inputs []wire.File
 		path   string
+		says   string
 	}{
-		"no input":                 {[]wire.File{}, "/inputs"},
-		"an input of another path": {[]wire.File{{Path: "other.yml", Data: wire.Bytes{Data: []byte("x")}}}, "/inputs"},
-		"content between markers":  {in("enable:\n  # lint:begin\n  - old\n  # lint:end\n"), "/inputs/0"},
-		"no markers":               {in("enable:\n"), "/inputs/0"},
+		"no input":                  {[]wire.File{}, "/inputs", "the request carries none by that path"},
+		"an input of another path":  {[]wire.File{{Path: "other.yml", Data: wire.Bytes{Data: []byte("x")}}}, "/inputs", "the request carries none by that path"},
+		"content between markers":   {in("enable:\n  # lint:begin\n  - old\n  # lint:end\n"), "/inputs/0", "the settings input holds content between its markers"},
+		"no markers":                {in("enable:\n"), "/inputs/0", "a marker line is missing"},
+		"no begin marker":           {in("enable:\n  # lint:end\n"), "/inputs/0", "a marker line is missing"},
+		"no end marker":             {in("enable:\n  # lint:begin\n"), "/inputs/0", "a marker line is missing"},
+		"a marker after other text": {in("enable: # lint:begin\n  # lint:end\n"), "/inputs/0", "a marker line is missing"},
+		"two begin markers":         {in("  # lint:begin\n  # lint:begin\n  # lint:end\n"), "/inputs/0", "a marker line stands twice"},
+		"two end markers":           {in("  # lint:begin\n  # lint:end\n  # lint:end\n"), "/inputs/0", "a marker line stands twice"},
+		"the end marker first":      {in("  # lint:end\n  # lint:begin\n"), "/inputs/0", "the end marker does not stand after the begin marker"},
 	} {
 		_, err := built(p, presetRequest{ToolVersion: "2.3.0", Entries: entries, Inputs: c.inputs})
 		we, ok := err.(*wire.Error)
-		if !ok || we.Code != wire.CodeRefused || we.Path != c.path {
-			t.Errorf("%s: %v, want refused at %s", name, err, c.path)
+		if !ok || we.Code != wire.CodeRefused || we.Path != c.path || !strings.HasSuffix(we.Message, c.says) {
+			t.Errorf("%s: %v, want refused at %s with %q", name, err, c.path, c.says)
 		}
 	}
 }
