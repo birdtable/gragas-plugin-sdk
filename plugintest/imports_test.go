@@ -29,7 +29,7 @@ func importers(t *testing.T, root string) (folders, files []string) {
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			// go builds no package in a folder of these names.
+			// The pattern ./... leaves out the folders of these names.
 			if name := d.Name(); rel != "." && (name == "testdata" || name[0] == '.' || name[0] == '_') {
 				return filepath.SkipDir
 			}
