@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -114,6 +115,9 @@ func decodeOne(data []byte) (*yaml.Node, error) {
 	if err := utf8Only(data); err != nil {
 		return nil, err
 	}
+	if err := look(data); err != nil {
+		return nil, err
+	}
 	dec := yaml.NewDecoder(strings.NewReader(string(data)))
 	var doc yaml.Node
 	if err := dec.Decode(&doc); err != nil {
@@ -160,7 +164,7 @@ func (c *converter) convert(n *yaml.Node, depth int) (any, error) {
 	switch n.Kind {
 	case yaml.ScalarNode:
 		if c.core12 && n.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle|yaml.LiteralStyle|yaml.FoldedStyle|yaml.TaggedStyle) == 0 {
-			return resolve12(n.Value), nil
+			return reading12(n, true)
 		}
 		return scalar(n)
 	case yaml.SequenceNode:
@@ -285,6 +289,9 @@ func resolve(s string, line int) (any, error) {
 		}
 		return v, nil
 	case reFloat.MatchString(s):
+		if canon.ExponentOut(strings.ReplaceAll(s, "_", "")) != 0 {
+			return nil, syntaxAt(line, "the exponent of a number is out of range")
+		}
 		return parseFloat(s)
 	case reTime.MatchString(s):
 		return Timestamp(s), nil
