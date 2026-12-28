@@ -1381,8 +1381,8 @@
      }
     },
     "unseen": {
-     "description": "files that were read, but where something can't be seen whole. It belongs to the feature compare-unseen and ends no run.",
      "type": "array",
+     "description": "with the feature compare-unseen alone: files that were read, but where something can't be seen whole. It ends no run.",
      "maxItems": 10000,
      "items": {
       "$ref": "#/$defs/unread"
