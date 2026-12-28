@@ -542,7 +542,7 @@ func TestAnEntrysValueAndOptionsAreHeldTo64KiBAnd32Levels(t *testing.T) {
 }
 
 // TestAnErrorsPathIsAPointerAndTheDisplayFieldsAreCutOnACharacter: a path that is not a JSON pointer (entries/3, /a~2, /a~,
-// a byte that is not UTF-8), of the error or of one in its list, is a bug that says so, a path over 1024 bytes is cut at a token and never inside ~1, and a finding's message, url and why,
+// and one with a byte that is not UTF-8 beside such a ~), of the error or of one in its list, is a bug that says so, a path over 1024 bytes is cut at a token and never inside ~1, and a finding's message, url and why,
 // and a why, are cut at the schema's lengths on a character, so a tool's long line is not a bug.
 // Risk: the author's own refusal is lost behind ErrAnswer in a project, or a long message makes the whole answer a bug.
 func TestAnErrorsPathIsAPointerAndTheDisplayFieldsAreCutOnACharacter(t *testing.T) {
@@ -551,7 +551,7 @@ func TestAnErrorsPathIsAPointerAndTheDisplayFieldsAreCutOnACharacter(t *testing.
 		_, _, e := call(t, errs{err: plugin.Refusedf(path, "no")}, req("build", bld("", ``)))
 		return e
 	}
-	for _, p := range []string{"entries/3", "/a~2", "/a~", "/a\xff"} {
+	for _, p := range []string{"entries/3", "/a~2", "/a~", "/a\xe9~"} {
 		if e := bad(p); e == nil || e.Code != wire.CodeBug || !strings.Contains(e.Message, "not a JSON pointer") {
 			t.Errorf("path %q: %+v, want a bug naming the pointer", p, e)
 		}
@@ -572,6 +572,31 @@ func TestAnErrorsPathIsAPointerAndTheDisplayFieldsAreCutOnACharacter(t *testing.
 	var got wire.FindingsResponse
 	if e != nil || json.Unmarshal(ok, &got) != nil || len(got.Findings[0].Message) > 8192 || !utf8.ValidString(got.Findings[0].Message) || len(got.Findings[0].URL) != 2048 {
 		t.Errorf("long display fields: %s", out)
+	}
+}
+
+// TestAPathWithAByteThatIsNotUTF8IsSentWithTheMark: an error whose path holds the byte 0xE9 comes back as the error it
+// is, with U+FFFD for each such byte, and so does a list of refusals with such a path, the first or a later one.
+// Risk: a file of the project with such a name turns the plugin's refusal into a bug, and the answer is lost.
+func TestAPathWithAByteThatIsNotUTF8IsSentWithTheMark(t *testing.T) {
+	t.Parallel()
+	const path, want = "/own/caf\xe9\xe9.yml", "/own/caf\ufffd\ufffd.yml"
+	_, _, e := call(t, errs{err: plugin.Refusedf(path, "no")}, req("build", bld("", ``)))
+	if e == nil || e.Code != wire.CodeRefused || e.Message != "no" || e.Path != want {
+		t.Errorf("the error: %+v, want refused at %q", e, want)
+	}
+	for _, paths := range [][2]string{{path, "/a"}, {"/a", path}} {
+		listed := &wire.Error{Code: wire.CodeRefused, Path: paths[0], Message: "no", Refusals: &[]wire.Refusal{{Path: paths[0], Message: "no"}, {Path: paths[1], Message: "no"}}}
+		_, _, e := call(t, errs{err: listed}, req("build", bld("", ``)))
+		if e == nil || e.Code != wire.CodeRefused || e.Refusals == nil || len(*e.Refusals) != 2 {
+			t.Errorf("a list with the paths %q: %+v, want refused with both", paths, e)
+			continue
+		}
+		for i, r := range *e.Refusals {
+			if p := strings.ReplaceAll(paths[i], "\xe9", "\ufffd"); r.Path != p {
+				t.Errorf("refusal %d of the paths %q is at %q, want %q", i, paths, r.Path, p)
+			}
+		}
 	}
 }
 

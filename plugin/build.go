@@ -415,7 +415,7 @@ func refusalFault(op wire.Op, e *wire.Error) string {
 		return "does not start with the error's own message and path"
 	}
 	for _, r := range all {
-		if !jsontext.Pointer(r.Path).IsValid() {
+		if !jsontext.Pointer(marked(r.Path)).IsValid() {
 			return "holds a path that is not a JSON pointer"
 		}
 	}
