@@ -10,7 +10,6 @@ e9878a58a as theirs (each with only the edits of the first item below), and the 
   internal/model/{adapter,book,conflicts,entities,history,identity,observation,observed,result,rule,seam,standing,structure,validation,word}.go  ->  ./internal/model/
   internal/ordered/*.go (8 files, no tests)                                                                         ->  ./internal/ordered/
   internal/canon/{decode,encode,errors,order,value}.go                                                              ->  ./internal/canon/
-  internal/rendered/splice.go                                                                                       ->  ./internal/rendered/
   internal/port/port.go: the interface Schema alone                                                                 ->  ./internal/port/port.go
 
 Copied at the first commit and NOT re-synced (kept as the first copy): observe.go and observe_test.go. At e9878a58a Observe takes a plugin's entries and imports gragas's
@@ -90,3 +89,5 @@ The declarative package has no go.mod of its own: it is one module with the rest
        no linter name starts with the rule, not the tool. collect's candidate literal is keyed. entries.go fills also and names every rule in not_done.
  17. Contract 4's not_done: what names the part that is not done, "the entry" where it is left out, and "the warning level", "the severity" or "the severity table" of one that is written. generate.go's Generated keeps the part by note
        (noteOn), and entries.go's Build reads it.
+ 18. The SDK only: internal/rendered is not copied. generate_settings.go calls Splice of github.com/birdtable/go-files/splice, whose refusal of an end marker before its begin reads "the end marker does not
+       stand after the begin marker". A re-sync takes no internal/rendered.
