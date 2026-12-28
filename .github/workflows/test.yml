@@ -33,7 +33,6 @@ jobs:
       extra-checks: '[{"task": "leak-plants", "timeout": 10, "paths": ["**"]}]'
       os-pr: ${{ github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]' }}
       macos: ${{ github.event_name == 'pull_request' && 'label' || 'always' }}
-      os-label: '["macos-latest"]'
       # Tests that compare the tree with its last tag refuse a shallow clone.
       fetch-depth: 0
       race: ${{ github.event_name == 'pull_request' && 'linux' || 'all' }}
