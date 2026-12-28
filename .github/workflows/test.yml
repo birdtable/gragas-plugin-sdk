@@ -27,7 +27,7 @@ jobs:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     uses: birdtable/ci/.github/workflows/go-lib.yml@main
     with:
-      # The next release breaks the API on purpose. This input goes out once v0.16.0 is released.
+      # api-next names the next release for the API check. It goes out once v0.16.0 is released.
       api-next: v0.16.0
       # The leak member's plants. tools.lock puts the task runner on PATH for it.
       extra-checks: '[{"task": "leak-plants", "timeout": 10, "paths": ["**"]}]'
