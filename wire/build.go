@@ -167,7 +167,10 @@ type CompareRequest struct {
 	Packages    []BuildPackage `json:"packages"`
 	Built       []File         `json:"built"`
 	Own         []File         `json:"own"`
-	Results     []Result       `json:"results"`
+	// Results is what the plugin's own plan gave for the files of Own, and BuiltResults for the files of Built
+	// alone. A plugin that does not need built-results is sent Results empty and no BuiltResults.
+	Results      []Result `json:"results"`
+	BuiltResults []Result `json:"built_results,omitempty"`
 }
 
 // CompareLine is one line of an own file. Looser is true where the project's value is the looser of the two, false

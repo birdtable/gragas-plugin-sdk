@@ -216,7 +216,17 @@ func (c *converter) convertMap(n *yaml.Node, depth int) (any, error) {
 		}
 		ks, ok := k.(string)
 		if !ok {
-			return nil, syntax("line %d: a mapping key must be a string, got %s", kn.Line, Repr(k))
+			// What is inside a mapping or a list is not for the refusal: it goes over the wire.
+			got := ""
+			switch k.(type) {
+			case *Map:
+				got = "a mapping"
+			case []any:
+				got = "a list"
+			default:
+				got = Repr(k)
+			}
+			return nil, syntax("line %d: a mapping key must be a string, got %s", kn.Line, got)
 		}
 		v, err := c.convert(vn, depth+1)
 		if err != nil {

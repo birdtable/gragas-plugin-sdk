@@ -429,9 +429,9 @@ func hasProtoKey(v any) bool {
 	return false
 }
 
-// tabled files the entry in the severity table under word, where the tool's
-// error level is the default that needs no item, and returns the word the
-// entry is written with: none, for the table holds it. An adapter that names
+// tabled files the entry in the severity table under word, but for an error
+// that reads as one without an item, and returns the word the entry is written
+// with: none, for the table holds it. An adapter that names
 // no table or item shape gets one note and no table.
 func (d *toolDoc) tabled(c candidate, word string) string {
 	pl := d.ad.Preset.Placement
@@ -441,7 +441,8 @@ func (d *toolDoc) tabled(c candidate, word string) string {
 	if pl.SeverityTable == "" || pl.SeverityItem.Shape == "" {
 		return ""
 	}
-	if !d.isError(word) {
+	// An error with no item is read as the adapter's default, which may be weaker.
+	if def := d.ad.Severities.Default; !d.isError(word) || def != "" && !d.isError(def) {
 		d.table[word] = append(d.table[word], c.b.Key)
 	}
 	return word

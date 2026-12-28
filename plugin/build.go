@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
@@ -168,6 +169,12 @@ func pathFault(path string) string {
 		return "a path is not absolute"
 	case slices.Contains(strings.Split(path, "/"), ".."):
 		return "a path holds no .."
+	case strings.Contains(path, `\`) || strings.ContainsFunc(path, unicode.IsControl):
+		return "a path holds no backslash and no control character"
+	case slices.ContainsFunc(strings.Split(path, "/"), func(step string) bool { return step == "" || step == "." }):
+		return "a path holds no empty step and no ."
+	case len(path) > 1 && path[1] == ':' && (path[0]|0x20) >= 'a' && (path[0]|0x20) <= 'z':
+		return "a path starts with no drive letter"
 	}
 	return ""
 }

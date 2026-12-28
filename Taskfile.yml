@@ -169,19 +169,22 @@ tasks:
       - cmd: env -u GOWORK -u GOFLAGS {{.GO}} test -count=1 ./...
 
   contract:
-    desc: The SDK's contract number and features are what the pinned gragas prints for plugin contract --json; a difference is red and names both values
+    desc: "The SDK's contract number and features are what the pinned gragas prints for plugin contract --json; a difference is red and names both values. contract/v4's schemas are that gragas's, byte for byte (gate/schema-bytes.sh)"
     cmds:
       - cmd: |
           doc="$({{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas@{{.GRAGAS_PIN}} plugin contract --json)" || { echo "contract: the pinned gragas could not print its contract" >&2; exit 1; }
           printf '%s\n' "$doc" | env -u GOFLAGS {{.GO}} run ./contract/cmd/agree
         silent: true
         timeout: 10m
+      - cmd: sh gate/schema-bytes.sh
+        silent: true
+        timeout: 10m
 
   contract-plants:
-    desc: A contract document off by one number, and one with a feature the SDK lacks, are each red in the contract check, with the two values
+    desc: A contract document off by one number, and one with a feature the SDK lacks, are each red in the contract check, with the two values; a schema that is not gragas's byte for byte is red (gate/schema-bytes-plants.sh)
     cmds:
       - cmd: |
-          for p in "gragas-off-by-one:the SDK is written for 4, the pinned gragas speaks 1" "gragas-extra-feature:the SDK has [cache-vars, entry-except, files-read, off-entries, pair-trees, read-names, refusal-list, tool-baseline, waive-rule], the pinned gragas has [cache-vars, entry-except, files-read, off-entries, pair-trees, read-names, refusal-list, streams, tool-baseline, waive-rule]"; do
+          for p in "gragas-off-by-one:the SDK is written for 4, the pinned gragas speaks 1" "gragas-extra-feature:the SDK has [built-results, cache-vars, entry-except, files-read, judges, off-entries, pair-trees, quoted-glob, read-names, refusal-list, tool-baseline, waive-rule], the pinned gragas has [built-results, cache-vars, entry-except, files-read, judges, off-entries, pair-trees, quoted-glob, read-names, refusal-list, streams, tool-baseline, waive-rule]"; do
             f="gate/testdata/contract/${p%%:*}.json"; want="${p#*:}"
             if out="$(env -u GOFLAGS {{.GO}} run ./contract/cmd/agree < "$f" 2>&1)"; then
               echo "contract-plants: $f passed, and it must be red" >&2; exit 1
@@ -189,6 +192,8 @@ tasks:
             printf '%s\n' "$out" | grep -F -q -- "$want" || { echo "contract-plants: $f is red, but not with \"$want\": $out" >&2; exit 1; }
             echo "contract-plants: ${p%%:*} is red as planted: $out"
           done
+        silent: true
+      - cmd: sh gate/schema-bytes-plants.sh
         silent: true
 
   # As gragas's workflows member: actionlint with its shellcheck and pyflakes passes off, then zizmor
