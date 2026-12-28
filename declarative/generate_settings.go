@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/go-files/splice"
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon"
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/model"
-	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/rendered"
 )
 
 // ErrNoSettings is the answer of Generate when an adapter names a settings
@@ -41,11 +41,11 @@ var linterName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
 func generateSettings(out *Generated, ad model.Adapter, cs []candidate, text []byte) error {
 	st := ad.Preset.Settings
 	name := ad.Tool + ": the settings input " + st.File
-	empty, err := rendered.Splice(text, st.Begin, st.End, nil)
+	empty, err := splice.Splice(text, st.Begin, st.End, nil)
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}
-	if again, err := rendered.Splice(empty, st.Begin, st.End, nil); err != nil || !bytes.Equal(again, empty) {
+	if again, err := splice.Splice(empty, st.Begin, st.End, nil); err != nil || !bytes.Equal(again, empty) {
 		return fmt.Errorf("%s: %w", name, ErrBetweenMarkers)
 	}
 	if !bytes.Equal(empty, text) {
@@ -86,7 +86,7 @@ func generateSettings(out *Generated, ad model.Adapter, cs []candidate, text []b
 		slices.SortFunc(ids, canon.Compare)
 		list.WriteString("- " + k + " # " + strings.Join(ids, ", ") + "\n")
 	}
-	body, err := rendered.Splice(text, st.Begin, st.End, []byte(list.String()))
+	body, err := splice.Splice(text, st.Begin, st.End, []byte(list.String()))
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}
