@@ -169,7 +169,7 @@ func reading12(n *yaml.Node, plain bool) (any, error) {
 	switch {
 	case !plain:
 		return n.Value, nil
-	case re12Float.MatchString(n.Value) && canon.ExponentOut(n.Value) != 0:
+	case couldBeTyped(n.Value) && re12Float.MatchString(n.Value) && canon.ExponentOut(n.Value) != 0:
 		return nil, syntaxAt(n.Line, "the exponent of a number is out of range")
 	}
 	return resolve12(n.Value), nil
