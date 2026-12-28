@@ -51,11 +51,20 @@ func Answer(t testing.TB, newPlugin func() (plugin.Plugin, error), request []byt
 
 // Cases holds that request.json and response.json, in the folder of each case under dir, are byte for byte what the
 // case makes. The request names the contract this SDK is written for, and no features. With update it writes both
-// files instead. No cases is a failure.
+// files instead. No cases is a failure, and so is a name given twice, before anything is written.
+//
+// Only the cases given are held. A saved folder under dir that none of them names is not read, and does not fail.
 func Cases(t *testing.T, newPlugin func() (plugin.Plugin, error), dir string, cases []Case, update bool) {
 	t.Helper()
 	if len(cases) == 0 {
 		t.Fatalf("no case is given for %s, so nothing would be held", dir)
+	}
+	given := map[string]bool{}
+	for _, c := range cases {
+		if given[c.Name] {
+			t.Fatalf("the case %s is given twice, and both would be one folder in %s", c.Name, dir)
+		}
+		given[c.Name] = true
 	}
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {

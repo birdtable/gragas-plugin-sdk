@@ -131,7 +131,7 @@ const redRow = "PLUGINTEST_RED_ROW"
 
 // TestWhatMustFailFails: each row fails, and says why. A failure ends the test it is in, so each row runs in a process
 // of its own: this test again, with the row's name in the environment.
-// Risk: a plugin's test is green over no cases, or over an answer that changed.
+// Risk: a plugin's test is green over no cases, over an answer that changed, or over a case that another overwrote.
 func TestWhatMustFailFails(t *testing.T) {
 	t.Parallel()
 	rows := []struct {
@@ -158,6 +158,18 @@ func TestWhatMustFailFails(t *testing.T) {
 			dir := saved(t)
 			plugintest.Cases(t, newTool, dir, append(cases(), plan("3-new", wire.ForConfig)), false)
 		}},
+		{"cases-name-twice", "the case 1-plan is given twice", func(t *testing.T) {
+			plugintest.Cases(t, newTool, saved(t), append(cases(), plan("1-plan", wire.ForConfig)), false)
+		}},
+		{"cases-name-twice-update", "nothing was written", func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "cases")
+			defer func() {
+				if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+					t.Log("nothing was written")
+				}
+			}()
+			plugintest.Cases(t, newTool, dir, append(cases(), plan("1-plan", wire.ForRun)), true)
+		}},
 		{"replay-none", "no case is in", func(t *testing.T) {
 			plugintest.Replay(t, newTool, t.TempDir(), false)
 		}},
@@ -172,6 +184,11 @@ func TestWhatMustFailFails(t *testing.T) {
 			if err := os.Mkdir(filepath.Join(dir, "3-empty"), 0o755); err != nil {
 				t.Fatal(err)
 			}
+			plugintest.Replay(t, newTool, dir, false)
+		}},
+		{"replay-stray-file", filepath.Join("README.md", "request.json"), func(t *testing.T) {
+			dir := saved(t)
+			write(t, "the cases\n", dir, "README.md")
 			plugintest.Replay(t, newTool, dir, false)
 		}},
 		{"replay-no-response", "response.json", func(t *testing.T) {
