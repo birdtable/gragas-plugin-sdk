@@ -92,3 +92,4 @@ The declarative package has no go.mod of its own: it is one module with the rest
  18. The SDK only: internal/rendered is not copied. generate_settings.go calls Splice of github.com/birdtable/go-files/splice, whose refusal of an end marker before its begin reads "the end marker does not
        stand after the begin marker". A re-sync takes no internal/rendered.
  19. internal/ordered limits a file's %TAG lines and open levels (look.go), as gragas does.
+ 20. internal/canon bounds a number's exponent (exponent.go) as gragas does; ordered imports canon for it, and yaml.go's core12 case returns reading12(n, true).
