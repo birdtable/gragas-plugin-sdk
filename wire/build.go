@@ -199,11 +199,13 @@ type Unread struct {
 	Why  string `json:"why"`
 }
 
-// CompareResponse is the lines compared, the rules missing and the files not read.
+// CompareResponse is the lines compared, the rules missing and the files not read. Unseen is the files that were
+// read but hold something that can't be seen whole: it ends no run, and belongs to the feature built-results.
 type CompareResponse struct {
 	Lines   []CompareLine `json:"lines"`
 	Missing []MissingRule `json:"missing"`
 	Unread  []Unread      `json:"unread"`
+	Unseen  []Unread      `json:"unseen,omitempty"`
 }
 
 // ReportRequest asks for the counts a report of the tool holds. Root is the project's folder as the report
