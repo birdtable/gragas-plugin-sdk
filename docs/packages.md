@@ -1,7 +1,8 @@
 # The SDK packages
 
-The Go SDK a plugin for gragas is written on. One module, `github.com/birdtable/gragas-plugin-sdk`. Every package but
-`declarative` is standard library only, so it builds for `wasip1` with standard Go and runs natively under `go test`.
+The Go SDK a plugin for gragas is written on. One module, `github.com/birdtable/gragas-plugin-sdk`. Every public
+package but `declarative` and `declarative/harness` is standard library only, so it builds for `wasip1` with standard
+Go and runs natively under `go test`.
 
 A plugin implements `plugin.Plugin`, embeds `plugin.Unsupported` for the operations it does not provide, and calls
 `plugin.Serve` from `main`. The SDK reads one request from stdin, calls the operation and writes one answer to
@@ -13,14 +14,11 @@ a mark missing) as a `bug` that says where.
 |---|---|
 | `plugin` | `Serve`, `ServeIO`, the interface `Plugin`, `Unsupported`, and the errors `Unsupportedf`, `Unreadablef`, `Refusedf`, `Bugf`, and `RefuseUnsafePath` and `RefuseUnsafePaths`, which refuse a config path that would land outside the scratch folder |
 | `declarative` | the declarative adapter's reader and writer, the tool version range (`ParseRange`, `InRange`), and `Guard`, which answers unsupported for a tool version outside a plugin's range in each of the operations that name a tool version |
+| `declarative/harness` | `ReadHarness`, which reads the manifest of an agent harness's plugin, and `Harness`, `FilePattern` and `Hook`, what it holds |
 | `wire` | the types of the wire schema |
-| `contract` | the contract number, the two schemas as copied, and `PIN`, the one line naming the gragas commit they were copied at |
+| `contract` | the contract number, the three schemas as copied, and `PIN`, the one line naming the gragas commit they were copied at |
 | `sarif` | SARIF output to findings |
-| `lines` | a line pattern (`{path}:{line}:{column}: {message} ({key})`) read over a tool's lines |
-| `pointer` | JSON pointers, for an error's `path` |
 | `scratch` | cutting the scratch folder from a printed path |
-| `render` | the YAML, JSONC and TOML writers over an ordered value |
-| `splice` | the text between two marker lines, replaced |
 | `sample` | a sample plugin on `Serve`, `sample/cmd/tidy` its main |
 
 The module names no tool: the plugins' folders do.
@@ -38,8 +36,8 @@ go vet ./...
 go test -count=1 ./...
 GOOS=wasip1 GOARCH=wasm go build ./...
 GOOS=wasip1 GOARCH=wasm go build -o plugin.wasm ./sample/cmd/tidy
-go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 15s ./sarif   # likewise ./lines and ./pointer; FuzzText in ./scratch, FuzzFromJSON in ./render
+go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 15s ./sarif   # likewise FuzzText in ./scratch
 ```
 
-Each parser of a tool's output (`sarif.Parse`, `lines`, `pointer.Parse`, `scratch.Text`, `render.FromJSON`) has a
-fuzz target with seeds. Running the sample as a `.wasm` under gragas's `plugin test` waits on the engine's wasm host.
+Each parser of a tool's output (`sarif.Parse`, `scratch.Text`) has a fuzz target with seeds. An error's `path` is a
+JSON pointer: `jsontext.Pointer` of the standard library writes one. Running the sample as a `.wasm` under gragas's `plugin test` waits on the engine's wasm host.

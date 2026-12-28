@@ -4,14 +4,15 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"math"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/birdtable/gragas-plugin-sdk/pointer"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -250,14 +251,18 @@ func walkUTF8(v reflect.Value, at []string) (string, bool) {
 		return walkUTF8(v.Elem(), at)
 	case reflect.String:
 		if !utf8.ValidString(v.String()) {
-			return pointer.Join(at...), true
+			var p jsontext.Pointer
+			for _, token := range at {
+				p = p.AppendToken(token)
+			}
+			return string(p), true
 		}
 	case reflect.Slice:
 		if v.Type() == rawType {
 			return "", false
 		}
 		for i := range v.Len() {
-			if p, bad := walkUTF8(v.Index(i), append(at, pointer.Index(i))); bad {
+			if p, bad := walkUTF8(v.Index(i), append(at, strconv.Itoa(i))); bad {
 				return p, true
 			}
 		}

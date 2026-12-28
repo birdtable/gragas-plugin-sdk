@@ -5,11 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas-plugin-sdk/pointer"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -415,7 +415,7 @@ func refusalFault(op wire.Op, e *wire.Error) string {
 		return "does not start with the error's own message and path"
 	}
 	for _, r := range all {
-		if _, err := pointer.Parse(r.Path); err != nil {
+		if !jsontext.Pointer(marked(r.Path)).IsValid() {
 			return "holds a path that is not a JSON pointer"
 		}
 	}

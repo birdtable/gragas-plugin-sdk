@@ -57,5 +57,10 @@ func clip(s string, n int, empty string) string {
 	return s[:cut]
 }
 
+// marked is path with U+FFFD in the place of each byte that is not UTF-8, as encoding/json writes it. A project's file
+// may have such a name, and an error that names it is no fault of the plugin; IsValid of jsontext.Pointer refuses the
+// byte, and takes the mark.
+func marked(path string) string { return string([]rune(path)) }
+
 // startsRune is whether b begins a UTF-8 character and does not continue one.
 func startsRune(b byte) bool { return b&0xC0 != 0x80 }

@@ -3,6 +3,7 @@ package plugin
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"io"
 	"os"
@@ -11,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/contract"
-	"github.com/birdtable/gragas-plugin-sdk/pointer"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -209,8 +209,9 @@ func codeFor(op wire.Op, round int, err error) *wire.Error {
 		return bug("", "the refusals of the plugin's error in %s: the list %s", op, why)
 	}
 	out.Message = clip(out.Message, 2048, "an error with no message")
-	if _, err := pointer.Parse(out.Path); err != nil {
-		return bug("", "the plugin's error has the path %q, which is not a JSON pointer (%v): the engine refuses it", e.Path, err)
+	out.Path = marked(out.Path)
+	if !jsontext.Pointer(out.Path).IsValid() {
+		return bug("", "the plugin's error has the path %q, which is not a JSON pointer (one is empty or starts with /, and has 0 or 1 after each ~): the engine refuses it", e.Path)
 	}
 	if len(out.Path) > 1024 {
 		// Cut at the last token that fits, never inside one: a cut inside ~1 would leave a path that ends in ~.
