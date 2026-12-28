@@ -16,10 +16,10 @@ func TestAnExponentOfSixDigitsIsRefused(t *testing.T) {
 		read func([]byte) (any, error)
 		doc  string
 	}{
-		"up":           {ordered.ParseYAML, "a: 1.0e+100000\n"},
-		"down":         {ordered.ParseStrict, "a: 1.0e-100000\n"},
-		"by 1.2":       {ordered.ParseStrict12, "a: 1e100000\n"},
-		"for emitting": {func(b []byte) (any, error) { v, _, err := ordered.ParseStrictScalars(b); return v, err }, "a: 1.0e+100000\n"},
+		"up":              {ordered.ParseYAML, "a: 1.0e+100000\n"},
+		"down":            {ordered.ParseStrict, "a: 1.0e-100000\n"},
+		"by 1.2":          {ordered.ParseStrict12, "a: 1e100000\n"},
+		"for emitting":    {func(b []byte) (any, error) { v, _, err := ordered.ParseStrictScalars(b); return v, err }, "a: 1.0e+100000\n"},
 		"801 digits, 1.1": {ordered.ParseStrict, "a: 1" + strings.Repeat("0", 800) + ".0e-800\n"},
 		"801 digits, 1.2": {ordered.ParseStrict12, "a: 1" + strings.Repeat("0", 800) + "e-800\n"},
 	} {
