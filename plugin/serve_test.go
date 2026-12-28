@@ -541,8 +541,8 @@ func TestAnEntrysValueAndOptionsAreHeldTo64KiBAnd32Levels(t *testing.T) {
 	}
 }
 
-// TestAnErrorsPathIsAPointerAndTheDisplayFieldsAreCutOnACharacter: a path that is not a JSON pointer (entries/3, /a~2, /a~)
-// is a bug that says so, a path over 1024 bytes is cut at a token and never inside ~1, and a finding's message, url and why,
+// TestAnErrorsPathIsAPointerAndTheDisplayFieldsAreCutOnACharacter: a path that is not a JSON pointer (entries/3, /a~2, /a~,
+// a byte that is not UTF-8), of the error or of one in its list, is a bug that says so, a path over 1024 bytes is cut at a token and never inside ~1, and a finding's message, url and why,
 // and a why, are cut at the schema's lengths on a character, so a tool's long line is not a bug.
 // Risk: the author's own refusal is lost behind ErrAnswer in a project, or a long message makes the whole answer a bug.
 func TestAnErrorsPathIsAPointerAndTheDisplayFieldsAreCutOnACharacter(t *testing.T) {
@@ -551,9 +551,13 @@ func TestAnErrorsPathIsAPointerAndTheDisplayFieldsAreCutOnACharacter(t *testing.
 		_, _, e := call(t, errs{err: plugin.Refusedf(path, "no")}, req("build", bld("", ``)))
 		return e
 	}
-	for _, p := range []string{"entries/3", "/a~2", "/a~"} {
+	for _, p := range []string{"entries/3", "/a~2", "/a~", "/a\xff"} {
 		if e := bad(p); e == nil || e.Code != wire.CodeBug || !strings.Contains(e.Message, "not a JSON pointer") {
 			t.Errorf("path %q: %+v, want a bug naming the pointer", p, e)
+		}
+		listed := &wire.Error{Code: wire.CodeRefused, Path: "/a", Message: "no", Refusals: &[]wire.Refusal{{Path: "/a", Message: "no"}, {Path: p, Message: "no"}}}
+		if _, _, e := call(t, errs{err: listed}, req("build", bld("", ``))); e == nil || e.Code != wire.CodeBug || !strings.Contains(e.Message, "holds a path that is not a JSON pointer") {
+			t.Errorf("a list with the path %q: %+v, want a bug naming the pointer", p, e)
 		}
 	}
 	if e := bad("/entries/0/options"); e == nil || e.Code != wire.CodeRefused || e.Path != "/entries/0/options" {

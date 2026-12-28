@@ -1,12 +1,13 @@
 package declarative
 
 import (
+	"encoding/json/jsontext"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/model"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
-	ptr "github.com/birdtable/gragas-plugin-sdk/pointer"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -39,7 +40,7 @@ func projectConfig(c model.ConfigRead, cfg []wire.Config, have []wire.Result) (n
 	name = c.Files.Config
 	for i, f := range cfg {
 		if f.Path == name && f.Data != nil {
-			return name, f.Data.Data, ptr.Join("config", ptr.Index(i), "data"), true
+			return name, f.Data.Data, string(jsontext.Pointer("/config").AppendToken(strconv.Itoa(i)).AppendToken("data")), true
 		}
 	}
 	for r, res := range have {
@@ -48,7 +49,7 @@ func projectConfig(c model.ConfigRead, cfg []wire.Config, have []wire.Result) (n
 		}
 		for i, f := range res.Files {
 			if f.Path == name {
-				return name, f.Data.Data, ptr.Join("have", ptr.Index(r), "files", ptr.Index(i), "data"), true
+				return name, f.Data.Data, string(jsontext.Pointer("/have").AppendToken(strconv.Itoa(r)).AppendToken("files").AppendToken(strconv.Itoa(i)).AppendToken("data")), true
 			}
 		}
 	}
@@ -134,7 +135,7 @@ func (p *Plugin) entriesFromFiles(c model.ConfigRead, req wire.EntriesRequest) (
 			continue
 		}
 		for i, f := range res.Files {
-			here := ptr.Join("have", ptr.Index(r), "files", ptr.Index(i), "data")
+			here := string(jsontext.Pointer("/have").AppendToken(strconv.Itoa(r)).AppendToken("files").AppendToken(strconv.Itoa(i)).AppendToken("data"))
 			for _, dir := range folders {
 				if IgnoreFile(dir, f.Path) {
 					return wire.EntriesResponse{}, plugin.Unreadablef(here, "%s holds the file %s, which a tool reads to leave files out and this reader does not read: the folder is refused, never guessed", dir, f.Path)
@@ -157,7 +158,7 @@ func (p *Plugin) entriesFromFiles(c model.ConfigRead, req wire.EntriesRequest) (
 		// The file at fault is the one whose own error is the reader's: each is read alone and its error compared, so that where two files are
 		// broken (the reader reports in path order and they were gathered in another) the message and the pointer are one file's. The error's
 		// text is never parsed. A fault of the set (too many files, too many bytes) is no file's, and is at /have.
-		pointer := ptr.Join("have")
+		pointer := "/have"
 		for _, f := range files {
 			if _, one := readFileEntries(c, []ConfigFile{f}); one != nil && one.Error() == err.Error() {
 				pointer = where[f.Path]

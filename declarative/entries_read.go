@@ -2,14 +2,15 @@ package declarative
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon"
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/model"
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/ordered"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
-	ptr "github.com/birdtable/gragas-plugin-sdk/pointer"
 	"github.com/birdtable/gragas-plugin-sdk/scratch"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
@@ -48,7 +49,8 @@ func (p *Plugin) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 		// The plan had no steps (no config in the project): nothing was printed, and nothing is entered.
 		return wire.EntriesResponse{Entries: []wire.Entry{}}, nil
 	}
-	where := ptr.Join("have", ptr.Index(at), "stdout")
+	result := jsontext.Pointer("/have").AppendToken(strconv.Itoa(at))
+	where := string(result.AppendToken("stdout"))
 	if res.Exit == nil || *res.Exit != 0 {
 		return wire.EntriesResponse{}, plugin.Unreadablef(where, "the tool exited %s printing its config%s", exitOf(res), stderrOf(res, req.Scratch))
 	}
@@ -148,7 +150,8 @@ func (p *Plugin) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 	if res.Exit == nil || (len(codes) == 0 && *res.Exit != 0) || (len(codes) > 0 && !slices.Contains(codes, *res.Exit)) {
 		return wire.FindingsResponse{Ran: false, Why: fmt.Sprintf("the tool exited %s, which is none of the codes that mean it ran%s", exitOf(res), stderrOf(res, req.Scratch)), Findings: []wire.Finding{}}, nil
 	}
-	where := ptr.Join("have", ptr.Index(at), "stdout")
+	result := jsontext.Pointer("/have").AppendToken(strconv.Itoa(at))
+	where := string(result.AppendToken("stdout"))
 	body := res.Stdout.Raw()
 	// A code that is not 0 says the tool found something or failed: with nothing read, it failed.
 	failed := *res.Exit != 0
@@ -157,10 +160,10 @@ func (p *Plugin) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 			if failed {
 				return noFinding(res, req.Scratch), nil
 			}
-			return wire.FindingsResponse{}, plugin.Unreadablef(ptr.Join("have", ptr.Index(at), "files"), "the run collected no output file")
+			return wire.FindingsResponse{}, plugin.Unreadablef(string(result.AppendToken("files")), "the run collected no output file")
 		}
 		body = res.Files[0].Data.Raw()
-		where = ptr.Join("have", ptr.Index(at), "files", "0")
+		where = string(result.AppendToken("files").AppendToken("0"))
 	}
 	if res.Cut != nil && *res.Cut {
 		return wire.FindingsResponse{Ran: false, Why: "the tool's output was cut, so the findings are not whole", Findings: []wire.Finding{}}, nil
