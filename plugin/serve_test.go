@@ -571,6 +571,37 @@ func TestAnErrorsPathIsAPointerAndTheDisplayFieldsAreCutOnACharacter(t *testing.
 	}
 }
 
+// TestABuildsListOfRefusalsIsCutAsTheErrorItselfIs: each item's message and path are held to the engine's
+// limits, the first stays the error's own, and the rest is in order after the cut. Risk: a list the engine
+// refuses whole, so what the author wrote is lost.
+func TestABuildsListOfRefusalsIsCutAsTheErrorItselfIs(t *testing.T) {
+	t.Parallel()
+	msg, at := strings.Repeat("é", 2000), "/a"+strings.Repeat("/abcdefgh~1xy", 120)
+	// cut at a token, "/t/" and one long token is "/t", which sorts before the longer path it came after
+	long := "/t/" + strings.Repeat("z", 1100)
+	kept := "/t/a" + strings.Repeat("/b", 400)
+	list := []wire.Refusal{{Path: at, Message: msg}, {Path: kept, Message: "one"}, {Path: long, Message: msg}}
+	_, _, e := call(t, errs{err: &wire.Error{Code: wire.CodeRefused, Message: msg, Path: at, Refusals: &list}}, req("build", bld("", ``)))
+	if e == nil || e.Code != wire.CodeRefused || e.Refusals == nil || len(*e.Refusals) != 3 {
+		t.Fatalf("the error = %+v, want refused with its three", e)
+	}
+	got := *e.Refusals
+	if got[0].Message != e.Message || got[0].Path != e.Path {
+		t.Error("the first item is not the error's own message and path")
+	}
+	for i, r := range got {
+		if len(r.Message) > 2048 || !utf8.ValidString(r.Message) || len(r.Path) > 1024 || strings.HasSuffix(r.Path, "~") {
+			t.Errorf("item %d: a message of %d bytes and a path of %d", i, len(r.Message), len(r.Path))
+		}
+	}
+	if got[1].Path != "/t" || got[2].Path != kept {
+		t.Errorf("after the first: %.12q then %.12q, want /t then the longer path", got[1].Path, got[2].Path)
+	}
+	if list[0].Path != at || list[2].Path != long {
+		t.Error("the author's own list was changed")
+	}
+}
+
 type errs struct {
 	plugin.Unsupported
 	err error
