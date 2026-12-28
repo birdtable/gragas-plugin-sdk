@@ -200,7 +200,7 @@ type Unread struct {
 }
 
 // CompareResponse is the lines compared, the rules missing and the files not read. Unseen is the files that were
-// read but hold something that can't be seen whole: it ends no run, and belongs to the feature built-results.
+// read but hold something that can't be seen whole: it ends no run, and belongs to the feature compare-unseen.
 type CompareResponse struct {
 	Lines   []CompareLine `json:"lines"`
 	Missing []MissingRule `json:"missing"`

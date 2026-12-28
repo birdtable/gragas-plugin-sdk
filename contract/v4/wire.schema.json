@@ -1381,7 +1381,7 @@
      }
     },
     "unseen": {
-     "description": "files that were read, but where something can't be seen whole. It belongs to the feature built-results and ends no run.",
+     "description": "files that were read, but where something can't be seen whole. It belongs to the feature compare-unseen and ends no run.",
      "type": "array",
      "maxItems": 10000,
      "items": {
