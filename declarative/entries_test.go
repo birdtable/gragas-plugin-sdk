@@ -600,3 +600,22 @@ func TestAPlaceholderInsideAWordIsRefusedByTheAdapterReader(t *testing.T) {
 		}
 	}
 }
+
+// TestAFindingsSeverityWordOfNoLevelIsSaid: a word that is none of the adapter's levels and no off word gives the
+// finding no severity, and its message says the word. A finding with no word says nothing. Risk: a finding is
+// judged at another severity and nothing tells why.
+func TestAFindingsSeverityWordOfNoLevelIsSaid(t *testing.T) {
+	t.Parallel()
+	p := withVariant(t, "      line: /line\n", "      line: /line\n      severity: /sev\n")
+	got, err := findingsOf(t, p, "", runResult(0, "", outFile(`{"issues":[{"rule":"a","sev":"fatal"},{"rule":"b","sev":"warn"},{"rule":"c"}]}`)))
+	if err != nil || len(got.Findings) != 3 {
+		t.Fatalf("findings = %+v, %v", got, err)
+	}
+	f := got.Findings
+	if f[0].Severity != "" || f[0].Message != `the severity "fatal" is no level of the adapter: a` {
+		t.Errorf("the unknown word: %+v", f[0])
+	}
+	if f[1].Severity != wire.SeverityWarning || f[1].Message != "b" || f[2].Severity != "" || f[2].Message != "c" {
+		t.Errorf("the others: %+v", f[1:])
+	}
+}
