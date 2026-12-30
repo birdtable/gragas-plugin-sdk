@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"sort"
-	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -67,5 +66,3 @@ func (v *validator) against(fragment string, doc []byte) ([]string, error) {
 	sort.Strings(faults)
 	return faults, nil
 }
-
-func joined(faults []string) string { return strings.Join(faults, "\n") }

@@ -134,7 +134,7 @@ func TestAManifestWithNoFolderIsRefused(t *testing.T) {
 func TestAFolderThatCouldReachOrRunCodeIsRefused(t *testing.T) {
 	t.Parallel()
 	bad := []string{"/abs", "..", "a/../b", ".", "a//b", "a/", ".git", ".GIT", "x/.Git/y", ".git.", ".github", ".GitHub", ".gragas", ".husky", ".githooks", ".GitHooks",
-		"a/b.", "...", "a b", "a\\b", "a​", "a\nb"}
+		"a/b.", "...", "a b", "a\\b", "a\u200b", "a\nb"}
 	for _, f := range bad {
 		if _, err := harness.ReadHarness(edited(t, `".fixture/rules"`, quoted(f))); !refusedNaming(err, "folder") {
 			t.Errorf("folder %q: err %v", f, err)
