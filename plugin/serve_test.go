@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -600,6 +601,37 @@ func TestAPathWithAByteThatIsNotUTF8IsSentWithTheMark(t *testing.T) {
 	}
 }
 
+// TestABuildsListOfRefusalsIsCutAsTheErrorItselfIs: each item's message and path are held to the engine's
+// limits, the first stays the error's own, and the rest is in order after the cut. Risk: a list the engine
+// refuses whole, so what the author wrote is lost.
+func TestABuildsListOfRefusalsIsCutAsTheErrorItselfIs(t *testing.T) {
+	t.Parallel()
+	msg, at := strings.Repeat("é", 2000), "/a"+strings.Repeat("/abcdefgh~1xy", 120)
+	// cut at a token, "/t/" and one long token is "/t", which sorts before the longer path it came after
+	long := "/t/" + strings.Repeat("z", 1100)
+	kept := "/t/a" + strings.Repeat("/b", 400)
+	list := []wire.Refusal{{Path: at, Message: msg}, {Path: kept, Message: "one"}, {Path: long, Message: msg}}
+	_, _, e := call(t, errs{err: &wire.Error{Code: wire.CodeRefused, Message: msg, Path: at, Refusals: &list}}, req("build", bld("", ``)))
+	if e == nil || e.Code != wire.CodeRefused || e.Refusals == nil || len(*e.Refusals) != 3 {
+		t.Fatalf("the error = %+v, want refused with its three", e)
+	}
+	got := *e.Refusals
+	if got[0].Message != e.Message || got[0].Path != e.Path {
+		t.Error("the first item is not the error's own message and path")
+	}
+	for i, r := range got {
+		if len(r.Message) > 2048 || !utf8.ValidString(r.Message) || len(r.Path) > 1024 || strings.HasSuffix(r.Path, "~") {
+			t.Errorf("item %d: a message of %d bytes and a path of %d", i, len(r.Message), len(r.Path))
+		}
+	}
+	if got[1].Path != "/t" || got[2].Path != kept {
+		t.Errorf("after the first: %.12q then %.12q, want /t then the longer path", got[1].Path, got[2].Path)
+	}
+	if list[0].Path != at || list[2].Path != long {
+		t.Error("the author's own list was changed")
+	}
+}
+
 type errs struct {
 	plugin.Unsupported
 	err error
@@ -756,5 +788,63 @@ func TestCompareReportAndCommentsAnswersLeaveSortedAndAreHeldToTheContract(t *te
 		if out, _, e := call(t, c.impl, c.req); e == nil || e.Code != wire.CodeBug {
 			t.Errorf("%s: answered %s, want a bug", name, out)
 		}
+	}
+}
+
+// TestAFullListOfRefusalsKeepsItsCountLast: in a list of 100 the last item says how many are not listed, so a
+// sort after a cut leaves it where it is, and a list nothing was cut in keeps the order it was given. Risk: the
+// count is moved up the list, and the last message no longer says it.
+func TestAFullListOfRefusalsKeepsItsCountLast(t *testing.T) {
+	t.Parallel()
+	list := []wire.Refusal{{Path: "/a", Message: strings.Repeat("x", 3000)}}
+	for i := 1; i < 99; i++ {
+		list = append(list, wire.Refusal{Path: fmt.Sprintf("/b/%02d", 99-i), Message: "no"})
+	}
+	list = append(list, wire.Refusal{Path: "", Message: "7 more are not listed"})
+	_, _, e := call(t, errs{err: &wire.Error{Code: wire.CodeRefused, Path: "/a", Message: list[0].Message, Refusals: &list}}, req("build", bld("", ``)))
+	if e == nil || e.Refusals == nil || len(*e.Refusals) != 100 {
+		t.Fatalf("the error = %+v, want refused with its 100", e)
+	}
+	if got := *e.Refusals; got[1].Path != "/b/01" || got[99].Message != "7 more are not listed" {
+		t.Errorf("after the first %q and last %q, want /b/01 and the count", got[1].Path, got[99].Message)
+	}
+	short := []wire.Refusal{{Path: "/a", Message: "no"}, {Path: "/c", Message: "no"}, {Path: "/b", Message: "no"}}
+	_, _, e = call(t, errs{err: &wire.Error{Code: wire.CodeRefused, Path: "/a", Message: "no", Refusals: &short}}, req("build", bld("", ``)))
+	if e == nil || e.Refusals == nil || (*e.Refusals)[1].Path != "/c" {
+		t.Errorf("a list with nothing to cut = %+v, want the order it was given", e)
+	}
+}
+
+// TestACutCountsTheMarksOfAPathAndAMessage: a byte that is not UTF-8 is three once it is marked, so a listed path
+// and every message are marked before they are cut, and the first item stays the error's own. Risk: an item over
+// the engine's limit on the wire, which makes it refuse the whole answer.
+func TestACutCountsTheMarksOfAPathAndAMessage(t *testing.T) {
+	t.Parallel()
+	path, msg := "/a"+strings.Repeat("/bcdefghi", 112)+"/"+strings.Repeat("\xe9", 8), strings.Repeat("\xe9x", 1000)
+	for _, paths := range [][2]string{{path, "/b"}, {"/a", path}} {
+		listed := &wire.Error{Code: wire.CodeRefused, Path: paths[0], Message: msg, Refusals: &[]wire.Refusal{{Path: paths[0], Message: msg}, {Path: paths[1], Message: msg}}}
+		_, _, e := call(t, errs{err: listed}, req("build", bld("", ``)))
+		if e == nil || e.Code != wire.CodeRefused || e.Refusals == nil || len(*e.Refusals) != 2 {
+			t.Fatalf("the error = %+v, want refused with both", e)
+		}
+		got := *e.Refusals
+		if got[0].Path != e.Path || got[0].Message != e.Message {
+			t.Error("the first item is not the error's own path and message")
+		}
+		for i, r := range got {
+			if len(r.Path) > 1024 || len(r.Message) > 2048 {
+				t.Errorf("item %d: a path of %d bytes and a message of %d", i, len(r.Path), len(r.Message))
+			}
+		}
+	}
+}
+
+// TestAServedBugsOwnMessageIsCutByTheBytesItIsSentAs: the bug serve writes itself quotes the plugin's message, and
+// is marked before it is cut. Risk: a bug over the engine's limit on the wire.
+func TestAServedBugsOwnMessageIsCutByTheBytesItIsSentAs(t *testing.T) {
+	t.Parallel()
+	_, _, e := call(t, errs{err: &wire.Error{Code: "no-such-code", Message: strings.Repeat("\xe9x", 2000)}}, req("build", bld("", ``)))
+	if e == nil || e.Code != wire.CodeBug || len(e.Message) > 2048 {
+		t.Fatalf("the error = %+v, want a bug of at most 2048 bytes", e)
 	}
 }

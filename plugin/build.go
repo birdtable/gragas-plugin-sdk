@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
@@ -168,6 +169,12 @@ func pathFault(path string) string {
 		return "a path is not absolute"
 	case slices.Contains(strings.Split(path, "/"), ".."):
 		return "a path holds no .."
+	case strings.Contains(path, `\`) || strings.ContainsFunc(path, unicode.IsControl):
+		return "a path holds no backslash and no control character"
+	case slices.ContainsFunc(strings.Split(path, "/"), func(step string) bool { return step == "" || step == "." }):
+		return "a path holds no empty step and no ."
+	case len(path) > 1 && path[1] == ':' && (path[0]|0x20) >= 'a' && (path[0]|0x20) <= 'z':
+		return "a path starts with no drive letter"
 	}
 	return ""
 }
@@ -268,10 +275,10 @@ func finishBuild(req *wire.BuildRequest, r *wire.BuildResponse) *wire.Error {
 	return nil
 }
 
-// finishCompare sorts the lines by file and line, the missing by rule and the unread by file.
+// finishCompare sorts the lines by file and line, the missing by rule and the unread and unseen by file.
 func finishCompare(_ *wire.CompareRequest, r *wire.CompareResponse) *wire.Error {
-	if len(r.Lines) > maxListed || len(r.Missing) > maxListed || len(r.Unread) > maxFiles {
-		return bug("", "a comparison answers at most %d lines, %d missing and %d unread", maxListed, maxListed, maxFiles)
+	if len(r.Lines) > maxListed || len(r.Missing) > maxListed || len(r.Unread) > maxFiles || len(r.Unseen) > maxFiles {
+		return bug("", "a comparison answers at most %d lines, %d missing, %d unread and %d unseen", maxListed, maxListed, maxFiles, maxFiles)
 	}
 	r.Lines, r.Missing, r.Unread = list(r.Lines), list(r.Missing), list(r.Unread)
 	for i := range r.Lines {
@@ -314,11 +321,18 @@ func finishCompare(_ *wire.CompareRequest, r *wire.CompareResponse) *wire.Error 
 		}
 		r.Unread[i].Why = clip(r.Unread[i].Why, 1024, "not read")
 	}
+	for i := range r.Unseen {
+		if why := pathFault(r.Unseen[i].File); why != "" {
+			return bug(fmt.Sprintf("/unseen/%d/file", i), "%s", why)
+		}
+		r.Unseen[i].Why = clip(r.Unseen[i].Why, 1024, "not seen")
+	}
 	slices.SortStableFunc(r.Lines, func(a, b wire.CompareLine) int {
 		return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.EndLine, b.EndLine))
 	})
 	slices.SortStableFunc(r.Missing, func(a, b wire.MissingRule) int { return strings.Compare(a.Rule, b.Rule) })
 	slices.SortStableFunc(r.Unread, func(a, b wire.Unread) int { return strings.Compare(a.File, b.File) })
+	slices.SortStableFunc(r.Unseen, func(a, b wire.Unread) int { return strings.Compare(a.File, b.File) })
 	return nil
 }
 

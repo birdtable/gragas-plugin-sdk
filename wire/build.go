@@ -167,7 +167,12 @@ type CompareRequest struct {
 	Packages    []BuildPackage `json:"packages"`
 	Built       []File         `json:"built"`
 	Own         []File         `json:"own"`
-	Results     []Result       `json:"results"`
+	// Results is what the plugin's own plan gave for the files of Own, and BuiltResults for the files of Built
+	// alone. A plugin that does not need built-results is sent Results empty and no BuiltResults. One that needs it
+	// is asked once for each folder that holds a config: Own is that folder's files, and Packages those whose
+	// nearest such folder, at or above, is this one.
+	Results      []Result `json:"results"`
+	BuiltResults []Result `json:"built_results,omitempty"`
 }
 
 // CompareLine is one line of an own file. Looser is true where the project's value is the looser of the two, false
@@ -196,11 +201,13 @@ type Unread struct {
 	Why  string `json:"why"`
 }
 
-// CompareResponse is the lines compared, the rules missing and the files not read.
+// CompareResponse is the lines compared, the rules missing and the files not read. Unseen is the files that were
+// read but hold something that can't be seen whole: it ends no run, and belongs to the feature compare-unseen.
 type CompareResponse struct {
 	Lines   []CompareLine `json:"lines"`
 	Missing []MissingRule `json:"missing"`
 	Unread  []Unread      `json:"unread"`
+	Unseen  []Unread      `json:"unseen,omitempty"`
 }
 
 // ReportRequest asks for the counts a report of the tool holds. Root is the project's folder as the report

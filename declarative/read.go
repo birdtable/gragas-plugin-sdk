@@ -69,7 +69,7 @@ func ReadEntries(c model.ConfigRead, out []byte) ([]model.ToolEntry, error) {
 }
 
 // entry is one tool entry with its value and its options as the document holds
-// them, typed: what Observe compares, never the text again.
+// them, typed, never their text read again.
 type entry struct {
 	model.ToolEntry
 	value, options any

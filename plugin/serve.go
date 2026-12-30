@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"
@@ -208,16 +209,46 @@ func codeFor(op wire.Op, round int, err error) *wire.Error {
 	if why := refusalFault(op, e); why != "" {
 		return bug("", "the refusals of the plugin's error in %s: the list %s", op, why)
 	}
-	out.Message = clip(out.Message, 2048, "an error with no message")
+	out.Message = clip(marked(out.Message), 2048, "an error with no message")
 	out.Path = marked(out.Path)
 	if !jsontext.Pointer(out.Path).IsValid() {
 		return bug("", "the plugin's error has the path %q, which is not a JSON pointer (one is empty or starts with /, and has 0 or 1 after each ~): the engine refuses it", e.Path)
 	}
-	if len(out.Path) > 1024 {
-		// Cut at the last token that fits, never inside one: a cut inside ~1 would leave a path that ends in ~.
-		out.Path = out.Path[:strings.LastIndex(out.Path[:1025], "/")]
+	out.Path = cutPath(out.Path)
+	if out.Refusals != nil {
+		out.Refusals = cutRefusals(*out.Refusals)
 	}
 	return &out
+}
+
+// cutPath is s cut to the engine's 1024 bytes at the last token that fits, never inside one: a cut inside ~1
+// would leave a path that ends in ~.
+func cutPath(s string) string {
+	if len(s) <= 1024 {
+		return s
+	}
+	return s[:strings.LastIndex(s[:1025], "/")]
+}
+
+// cutRefusals is a copy of all with each item's message and path marked and cut as the error's own are, so the first
+// stays equal to the error. Where a cut changed one, the rest is sorted anew, since a path cut at a token can sort before
+// one it sorted after. In a full list the last item says how many are not listed, and stays last.
+func cutRefusals(all []wire.Refusal) *[]wire.Refusal {
+	cut := make([]wire.Refusal, len(all))
+	for i, r := range all {
+		cut[i] = wire.Refusal{Path: cutPath(marked(r.Path)), Message: clip(marked(r.Message), 2048, "an error with no message")}
+	}
+	if slices.Equal(cut, all) {
+		return &cut
+	}
+	rest := cut[1:]
+	if len(cut) == maxBuildRefused {
+		rest = cut[1 : len(cut)-1]
+	}
+	slices.SortStableFunc(rest, func(a, b wire.Refusal) int {
+		return cmp.Or(strings.Compare(a.Path, b.Path), strings.Compare(a.Message, b.Message))
+	})
+	return &cut
 }
 
 // missing is the first of keys that the JSON object raw does not hold, or holds as null, and the bug that says

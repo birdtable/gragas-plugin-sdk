@@ -184,8 +184,13 @@ func (p *Plugin) Findings(req wire.FindingsRequest) (wire.FindingsResponse, erro
 		if f.Message == "" {
 			f.Message = d.Key
 		}
-		if sev, isOff, ok := p.severity(d.Severity); ok && !isOff {
+		sev, isOff, ok := p.severity(d.Severity)
+		if ok && !isOff {
 			f.Severity = sev
+		}
+		if !ok && d.Severity != "" {
+			// Said first, so a message cut at its cap keeps it.
+			f.Message = fmt.Sprintf("the severity %q is no level of the adapter: %s", d.Severity, f.Message)
 		}
 		out.Findings = append(out.Findings, f)
 	}

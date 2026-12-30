@@ -5,7 +5,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Guard wraps p so that a request for a tool version outside versions answers unsupported, in each of the five
+// Guard wraps p so that a request for a tool version outside versions answers unsupported, in each of the eight
 // operations, and every other request passes on to p. tool names the tool in the refusal; versions is the range
 // of the plugin's tool_versions, which ParseRange reads. A range that does not parse is the error, matching
 // ErrRange.

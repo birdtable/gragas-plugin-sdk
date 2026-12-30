@@ -2,7 +2,9 @@ package declarative
 
 import (
 	"fmt"
+	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/model"
 	"github.com/birdtable/gragas-plugin-sdk/plugin"
@@ -61,6 +63,18 @@ func (p *Plugin) Plan(req wire.PlanRequest) (wire.PlanResponse, error) {
 			run.Argv = append(run.Argv, "{scratch}/"+req.Config[0].Path)
 		case w == string(model.PlaceOutput):
 			out := "out." + format
+			// The tool writes its output there: no config and no fixture stands at that path or below it.
+			taken := func(p string) bool {
+				// EqualFold, since a file system that ignores case folds more letters than ToLower does.
+				first, _, _ := strings.Cut(path.Clean(p), "/")
+				return strings.EqualFold(first, out)
+			}
+			if i := slices.IndexFunc(req.Config, func(c wire.Config) bool { return taken(c.Path) }); i >= 0 {
+				return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/config/%d/path", i), "%s is where the tool writes its output, so the plan is refused", req.Config[i].Path)
+			}
+			if i := slices.IndexFunc(req.Fixtures, taken); i >= 0 {
+				return wire.PlanResponse{}, plugin.Refusedf(fmt.Sprintf("/fixtures/%d", i), "%s is where the tool writes its output, so the plan is refused", req.Fixtures[i])
+			}
 			run.Argv = append(run.Argv, "{scratch}/"+out)
 			run.Collect = []string{out}
 		default:

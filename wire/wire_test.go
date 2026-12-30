@@ -18,7 +18,7 @@ func schemaEnum(t *testing.T, at ...string) []string {
 	if err := json.Unmarshal(contract.Wire(), &doc); err != nil {
 		t.Fatalf("the pinned wire schema does not read: %v", err)
 	}
-	var node any = doc["$defs"]
+	node := doc["$defs"]
 	for _, k := range at {
 		m, ok := node.(map[string]any)
 		if !ok {

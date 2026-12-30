@@ -308,6 +308,10 @@ func (d *toolDoc) add(c candidate) {
 		c.note(d.out, fmt.Sprintf("%s is not written: %s already sets the entry's %s otherwise", where, first.rule, partOtherwise(first, c)))
 		return
 	}
+	if over := d.overwrites(c.b.Key); over != "" {
+		c.note(d.out, fmt.Sprintf("%s is not written: its key is where %s is, and one of the two would be lost", where, over))
+		return
+	}
 	word, note := severityWord(d.ad.Severities, c)
 	if note != "" {
 		part := "the severity"
@@ -365,6 +369,25 @@ func (d *toolDoc) add(c candidate) {
 	c.lost(d.out, where, value, options)
 	d.seen[c.b.Key] = c
 	d.out.Shipped = append(d.out.Shipped, Shipped{Rule: c.rule, Binding: c.b, File: file, Written: word})
+}
+
+// overwrites names what of the preset an entry of an object's member key would be written over, "" when nothing: a
+// fixed line, where the entries stand at the top, or the severity table, which is written after the entries.
+func (d *toolDoc) overwrites(key string) string {
+	pl := d.ad.Preset.Placement
+	if pl.Shape != model.ShapeObject {
+		return ""
+	}
+	at := append(segments(pl.Each), key)
+	if pl.SeverityTable != "" && hasPrefix(segments(pl.SeverityTable), at) {
+		return "the severity table"
+	}
+	for _, l := range d.ad.Preset.Lines {
+		if len(at) == 1 && l.Key == key {
+			return "a fixed line"
+		}
+	}
+	return ""
 }
 
 // entryPlaces says whether a placement has a place for an entry's value and for its options.
@@ -429,9 +452,9 @@ func hasProtoKey(v any) bool {
 	return false
 }
 
-// tabled files the entry in the severity table under word, where the tool's
-// error level is the default that needs no item, and returns the word the
-// entry is written with: none, for the table holds it. An adapter that names
+// tabled files the entry in the severity table under word, but for an error
+// that reads as one without an item, and returns the word the entry is written
+// with: none, for the table holds it. An adapter that names
 // no table or item shape gets one note and no table.
 func (d *toolDoc) tabled(c candidate, word string) string {
 	pl := d.ad.Preset.Placement
@@ -441,7 +464,8 @@ func (d *toolDoc) tabled(c candidate, word string) string {
 	if pl.SeverityTable == "" || pl.SeverityItem.Shape == "" {
 		return ""
 	}
-	if !d.isError(word) {
+	// An error with no item is read as the adapter's default, which may be weaker.
+	if def := d.ad.Severities.Default; !d.isError(word) || def != "" && !d.isError(def) {
 		d.table[word] = append(d.table[word], c.b.Key)
 	}
 	return word

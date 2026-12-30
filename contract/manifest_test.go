@@ -205,3 +205,27 @@ func TestAnEslintManifestNamesWhereItsConfigResolvesFrom(t *testing.T) {
 	}), "/wiring")
 	wantRefused(t, v, mutate(t, "eslint.json", func(m map[string]any) { m["resolve_from"] = "../node_modules" }), "/resolve_from")
 }
+
+// TestAManifestMayNameWhereAPackageManagerPutsItsTool: installed_at, paths that hold {version} once, is taken; an
+// empty list, a repeat, a 17th path and a path that leaves the project or has no {version} are each refused. Planted
+// failure: the member left out of the schema, or its pattern loosened.
+func TestAManifestMayNameWhereAPackageManagerPutsItsTool(t *testing.T) {
+	t.Parallel()
+	v := manifestValidator(t)
+	at := func(paths ...any) []byte {
+		return mutate(t, "eslint.json", func(m map[string]any) { m["installed_at"] = append([]any{}, paths...) })
+	}
+	if faults, err := v.Check(at(".venv/lib/python3.13/site-packages/tool-{version}.dist-info", "node_modules/.pnpm/eslint@{version}/node_modules/eslint")); err != nil || len(faults) != 0 {
+		t.Errorf("installed_at is refused: %v %v", faults, err)
+	}
+	wantRefused(t, v, at(), "/installed_at")
+	wantRefused(t, v, at("a/{version}", "a/{version}"), "/installed_at")
+	var many []any
+	for i := range 17 {
+		many = append(many, strings.Repeat("a", i+1)+"-{version}")
+	}
+	wantRefused(t, v, at(many...), "/installed_at")
+	for _, path := range []string{"a/b", "../{version}", "/a/{version}", "a/{version}/{version}", "a/*/{version}", "a/{version}" + strings.Repeat("a", 256)} {
+		wantRefused(t, v, at(path), "/installed_at/0")
+	}
+}

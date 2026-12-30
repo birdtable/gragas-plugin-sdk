@@ -41,7 +41,8 @@ func TestEveryCapOfAnAnswerIsHeld(t *testing.T) {
 	}
 	compare := func(edit func(*wire.CompareResponse)) gives {
 		r := wire.CompareResponse{Lines: []wire.CompareLine{{File: "f", Rule: "r", Verdict: wire.VerdictExtra}},
-			Missing: []wire.MissingRule{{Rule: "r"}}, Unread: []wire.Unread{{File: "f", Why: "y"}}}
+			Missing: []wire.MissingRule{{Rule: "r"}}, Unread: []wire.Unread{{File: "f", Why: "y"}},
+			Unseen: []wire.Unread{{File: "f", Why: "y"}}}
 		edit(&r)
 		return gives{compare: r}
 	}
@@ -91,6 +92,7 @@ func TestEveryCapOfAnAnswerIsHeld(t *testing.T) {
 		"no missing rule":       {"compare", compare(func(r *wire.CompareResponse) { r.Missing[0].Rule = "" }), "/missing/0/rule"},
 		"a long missing":        {"compare", compare(func(r *wire.CompareResponse) { r.Missing[0].Folders = []string{long(4097)} }), "/missing/0/folders"},
 		"an unread above":       {"compare", compare(func(r *wire.CompareResponse) { r.Unread[0].File = "../a" }), "/unread/0/file"},
+		"an unseen above":       {"compare", compare(func(r *wire.CompareResponse) { r.Unseen[0].File = "../a" }), "/unseen/0/file"},
 
 		"a count as it is":    {"report", count(func(*wire.RuleCount) {}), ""},
 		"a long counted rule": {"report", count(func(c *wire.RuleCount) { c.Rule = long(129) }), "/counts/0"},
@@ -111,6 +113,20 @@ func TestEveryCapOfAnAnswerIsHeld(t *testing.T) {
 		case e == nil || e.Code != wire.CodeBug || e.Path != c.at:
 			t.Errorf("%s: answered %.300s, want a bug at %s", name, out, c.at)
 		}
+	}
+
+	over := compare(func(r *wire.CompareResponse) { r.Unseen = slices.Repeat(r.Unseen, 10001) })
+	if out, _, e := call(t, over, requests["compare"]); e == nil || e.Code != wire.CodeBug {
+		t.Errorf("10001 unseen: answered %.300s, want a bug", out)
+	}
+	// unseen is sorted by file, and left off the answer where there is none
+	two := compare(func(r *wire.CompareResponse) { r.Unseen = []wire.Unread{{File: "b", Why: "y"}, {File: "a"}} })
+	if out, _, e := call(t, two, requests["compare"]); e != nil || !strings.Contains(string(out), `"unseen":[{"file":"a","why":"not seen"},{"file":"b","why":"y"}]`) {
+		t.Errorf("two unseen: answered %.300s, want them by file, the empty why filled", out)
+	}
+	none := compare(func(r *wire.CompareResponse) { r.Unseen = []wire.Unread{} })
+	if out, _, e := call(t, none, requests["compare"]); e != nil || strings.Contains(string(out), "unseen") {
+		t.Errorf("no unseen: answered %.300s, want the member left off", out)
 	}
 
 	// two unknown keys over the cap stay two

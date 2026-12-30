@@ -54,6 +54,7 @@ func generateSettings(out *Generated, ad model.Adapter, cs []candidate, text []b
 	byKey := map[string][]string{}
 	for _, c := range cs {
 		if c.b.Key == "" {
+			c.note(out, fmt.Sprintf("%s %s: an entry with no key is not written", ad.Tool, c.b.Target))
 			continue
 		}
 		if !linterName.MatchString(c.b.Key) {

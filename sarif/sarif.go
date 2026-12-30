@@ -89,7 +89,7 @@ func Parse(data []byte) (Log, error) {
 }
 
 // Findings are the findings of every result of every run, in the order of the log; the SDK sorts an answer. A
-// result with no rule id, or no message, is an error that names it by its pointer, such as /runs/0/results/3, so a
+// result with no rule id, a rule id over 512 bytes, or no message, is an error that names it by its pointer, such as /runs/0/results/3, so a
 // plugin answers unreadable at it. scratchDir is the scratch folder as the tool saw it, cut from each path; "" cuts
 // nothing.
 func (l Log) Findings(scratchDir string) ([]wire.Finding, error) {
@@ -109,10 +109,12 @@ func (l Log) Findings(scratchDir string) ([]wire.Finding, error) {
 			switch {
 			case key == "":
 				return nil, fmt.Errorf("%s has no rule id", at)
+			case len(key) > 512:
+				return nil, fmt.Errorf("%s has a rule id over 512 bytes", at)
 			case msg == "":
 				return nil, fmt.Errorf("%s has no message", at)
 			}
-			f := wire.Finding{Key: clip(key, 512), Message: clip(msg, 8192), Severity: severity(r.Level, rule)}
+			f := wire.Finding{Key: key, Message: clip(msg, 8192), Severity: severity(r.Level, rule)}
 			if len(r.Locations) > 0 {
 				loc := r.Locations[0].PhysicalLocation
 				f.Path = Path(loc.ArtifactLocation.URI, scratchDir)

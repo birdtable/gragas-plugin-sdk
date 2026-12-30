@@ -51,6 +51,7 @@ func (r *reader) preset(m *ordered.Map) model.Preset {
 	if pl := r.sub(p, where, "placement", true); pl != nil {
 		out.Placement = r.placement(pl)
 		r.optionsAtMeetsTheRest(pl, out)
+		r.placementMeetsTheRest(pl, out)
 		r.documentsMeetTheRest(p, out)
 	}
 	if st := r.sub(p, where, "settings", false); st != nil {
@@ -149,6 +150,12 @@ func (r *reader) optionsAtMeetsTheRest(m *ordered.Map, p model.Preset) {
 	}
 	steps := segments(p.Placement.OptionsAt)
 	before := steps[:slices.Index(steps, "{key}")]
+	for _, other := range []struct{ name, ptr string }{{"each", p.Placement.Each}, {"severity_table", p.Placement.SeverityTable}} {
+		// A step of digits before {key} is refused by optionsAtPlace already.
+		if !slices.ContainsFunc(before, isIndex) && listAndObject(before, segments(other.ptr)) {
+			r.refuse(m.KeyLine("options_at"), CheckShape, "preset.placement.options_at is %q, which writes as a list and as an object what placement.%s %q writes as the other, and one side would be lost", p.Placement.OptionsAt, other.name, other.ptr)
+		}
+	}
 	for _, l := range p.Lines {
 		if len(before) > 0 && before[0] == l.Key || len(before) == 0 {
 			r.refuse(m.KeyLine("options_at"), CheckShape, "preset.placement.options_at is %q, which is written over the fixed line %q, and one of the two would be lost", p.Placement.OptionsAt, l.Key)
@@ -159,6 +166,53 @@ func (r *reader) optionsAtMeetsTheRest(m *ordered.Map, p model.Preset) {
 			r.refuse(m.KeyLine("options_at"), CheckShape, "preset.placement.options_at is %q, which is written where severity_table %q is, and one of the two would be lost", p.Placement.OptionsAt, table)
 		}
 	}
+}
+
+// placementMeetsTheRest refuses a placement that is written over what the preset already holds: a severity table at or
+// above each, or over a fixed line, and an each that runs through a fixed line. One side would be lost without a word.
+// A list may add to the items of a fixed line that is a list.
+func (r *reader) placementMeetsTheRest(m *ordered.Map, p model.Preset) {
+	pl := p.Placement
+	if pl.Shape != model.ShapeList && pl.Shape != model.ShapeObject {
+		return
+	}
+	each, table := segments(pl.Each), segments(pl.SeverityTable)
+	if pl.SeverityTable != "" {
+		switch {
+		case hasPrefix(each, table) || pl.Shape == model.ShapeList && hasPrefix(table, each):
+			r.refuse(m.KeyLine("severity_table"), CheckShape, "preset.placement.severity_table is %q, which is written over placement.each %q, and the entries would be lost", pl.SeverityTable, pl.Each)
+		case isIndex(table[0]) && len(p.Lines) > 0:
+			r.refuse(m.KeyLine("severity_table"), CheckShape, "preset.placement.severity_table is %q, which starts with a step of digits, so the file would be a list and the fixed lines would be lost", pl.SeverityTable)
+		case listAndObject(each, table):
+			r.refuse(m.KeyLine("severity_table"), CheckShape, "preset.placement.severity_table is %q, which writes as a list and as an object what placement.each %q writes as the other, and one side would be lost", pl.SeverityTable, pl.Each)
+		}
+	}
+	if len(each) > 0 && isIndex(each[0]) && len(p.Lines) > 0 {
+		r.refuse(m.KeyLine("each"), CheckShape, "preset.placement.each is %q, which starts with a step of digits, so the file would be a list and the fixed lines would be lost", pl.Each)
+	}
+	for _, l := range p.Lines {
+		if len(table) > 0 && table[0] == l.Key {
+			r.refuse(m.KeyLine("severity_table"), CheckShape, "preset.placement.severity_table is %q, which is written over the fixed line %q, and one of the two would be lost", pl.SeverityTable, l.Key)
+		}
+		adds := pl.Shape == model.ShapeList && len(each) == 1 && l.Items != nil
+		if len(each) > 0 && each[0] == l.Key && !adds || len(each) == 0 && pl.Shape == model.ShapeList {
+			r.refuse(m.KeyLine("each"), CheckShape, "preset.placement.each is %q, which is written over the fixed line %q, and one of the two would be lost", pl.Each, l.Key)
+		}
+	}
+}
+
+// listAndObject is whether put would write one value of the file as a list for one of each and table and as an
+// object for the other: where the two first part, or just below each, where the entries are members by name.
+func listAndObject(each, table []string) bool {
+	for i, step := range table {
+		if i == len(each) {
+			return isIndex(step)
+		}
+		if step != each[i] {
+			return isIndex(step) != isIndex(each[i])
+		}
+	}
+	return false
 }
 
 // hasPrefix is whether the steps of whole start with the steps of prefix.

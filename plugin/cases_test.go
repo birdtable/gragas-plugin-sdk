@@ -20,8 +20,8 @@ import (
 func TestEverySavedCaseOfTheContractIsReadAndAnsweredAsSaved(t *testing.T) {
 	t.Parallel()
 	dirs, err := filepath.Glob(filepath.Join("testdata", "cases", "[0-9]*"))
-	if err != nil || len(dirs) != 34 {
-		t.Fatalf("%d cases, %v; want 34", len(dirs), err)
+	if err != nil || len(dirs) != 39 {
+		t.Fatalf("%d cases, %v; want 39", len(dirs), err)
 	}
 	for _, dir := range dirs {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
