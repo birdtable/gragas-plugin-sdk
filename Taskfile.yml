@@ -172,7 +172,9 @@ tasks:
     desc: "The SDK's contract number and features are what the pinned gragas prints for plugin contract --json; a difference is red and names both values. contract/v4's schemas are that gragas's, byte for byte (gate/schema-bytes.sh)"
     cmds:
       - cmd: |
-          doc="$({{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas@{{.GRAGAS_PIN}} plugin contract --json)" || { echo "contract: the pinned gragas could not print its contract" >&2; exit 1; }
+          # The answer comes from the build alone, so nothing a person has set may change it: --config reads this
+          # file in place of the settings in their config folder.
+          doc="$({{.GO_RUN}} github.com/birdtable/gragas/cmd/gragas@{{.GRAGAS_PIN}} --config "{{.ROOT_DIR}}/gate/contract-settings.json" plugin contract --json)" || { echo "contract: the pinned gragas could not print its contract" >&2; exit 1; }
           printf '%s\n' "$doc" | env -u GOFLAGS {{.GO}} run ./contract/cmd/agree
         silent: true
         timeout: 10m
