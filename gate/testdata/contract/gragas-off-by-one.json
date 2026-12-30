@@ -1,4 +1,4 @@
 {
   "contract": 1,
-  "features": ["built-results", "cache-vars", "compare-unseen", "entry-except", "files-read",  "judges", "members-add", "off-entries", "pair-trees", "quoted-glob", "read-names", "refusal-list", "tool-baseline", "waive-rule"]
+  "features": ["built-results", "cache-vars", "compare-unseen", "entry-except", "files-read", "installed-at", "judges", "members-add", "off-entries", "pair-trees", "quoted-glob", "read-names", "refusal-list", "tool-baseline", "waive-rule"]
 }

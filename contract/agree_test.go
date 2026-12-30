@@ -11,14 +11,14 @@ import (
 
 func TestAgree(t *testing.T) {
 	const (
-		all   = `"built-results","cache-vars","compare-unseen","entry-except","files-read","judges","members-add","off-entries","pair-trees","quoted-glob","read-names","refusal-list","tool-baseline","waive-rule"`
-		more  = `"built-results","cache-vars","compare-unseen","entry-except","files-read","judges","members-add","off-entries","pair-trees","quoted-glob","read-names","refusal-list","streams","tool-baseline","waive-rule"`
-		named = "built-results, cache-vars, compare-unseen, entry-except, files-read, judges, members-add, off-entries, pair-trees, quoted-glob, read-names, refusal-list, tool-baseline, waive-rule"
+		all   = `"built-results","cache-vars","compare-unseen","entry-except","files-read","installed-at","judges","members-add","off-entries","pair-trees","quoted-glob","read-names","refusal-list","tool-baseline","waive-rule"`
+		more  = `"built-results","cache-vars","compare-unseen","entry-except","files-read","installed-at","judges","members-add","off-entries","pair-trees","quoted-glob","read-names","refusal-list","streams","tool-baseline","waive-rule"`
+		named = "built-results, cache-vars, compare-unseen, entry-except, files-read, installed-at, judges, members-add, off-entries, pair-trees, quoted-glob, read-names, refusal-list, tool-baseline, waive-rule"
 	)
 	for _, c := range []struct{ name, doc, want string }{
 		{"the same", `{"contract":4,"features":[` + all + `]}`, ""},
 		{"the number off by one", `{"contract":1,"features":[` + all + `]}`, "the SDK is written for 4, the pinned gragas speaks 1"},
-		{"a feature the SDK lacks", `{"contract":4,"features":[` + more + `]}`, "the SDK has [" + named + "], the pinned gragas has [built-results, cache-vars, compare-unseen, entry-except, files-read, judges, members-add, off-entries, pair-trees, quoted-glob, read-names, refusal-list, streams, tool-baseline, waive-rule]"},
+		{"a feature the SDK lacks", `{"contract":4,"features":[` + more + `]}`, "the SDK has [" + named + "], the pinned gragas has [built-results, cache-vars, compare-unseen, entry-except, files-read, installed-at, judges, members-add, off-entries, pair-trees, quoted-glob, read-names, refusal-list, streams, tool-baseline, waive-rule]"},
 		{"a feature the gragas lacks", `{"contract":4,"features":[]}`, "the SDK has [" + named + "], the pinned gragas has []"},
 		{"no features key", `{"contract":4}`, "lacks"},
 		{"not a document", `x`, "not one this check reads"},
