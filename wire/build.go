@@ -168,7 +168,9 @@ type CompareRequest struct {
 	Built       []File         `json:"built"`
 	Own         []File         `json:"own"`
 	// Results is what the plugin's own plan gave for the files of Own, and BuiltResults for the files of Built
-	// alone. A plugin that does not need built-results is sent Results empty and no BuiltResults.
+	// alone. A plugin that does not need built-results is sent Results empty and no BuiltResults. One that needs it
+	// is asked once for each folder that holds a config: Own is that folder's files, and Packages those whose
+	// nearest such folder, at or above, is this one.
 	Results      []Result `json:"results"`
 	BuiltResults []Result `json:"built_results,omitempty"`
 }
