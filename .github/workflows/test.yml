@@ -35,6 +35,8 @@ jobs:
       fetch-depth: 0
       race: ${{ github.event_name == 'pull_request' && 'linux' || 'all' }}
       checks-os: ${{ github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]' }}
+      # api-next names the next release for the API check. It goes out once v0.18.0 is released.
+      api-next: v0.18.0
       # This module runs no golangci-lint today and has no config for it; gofmt and go vet still run.
       lint-modules: '[]'
       no-test-packages: >-
