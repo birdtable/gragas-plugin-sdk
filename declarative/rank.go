@@ -4,7 +4,7 @@ import (
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
-// Rank answers each pair by the moved comparison of Observe: equal values are same; otherwise the value is ranked by
+// Rank answers each pair: equal values are same; otherwise the value is ranked by
 // the adapter's order of values, an off value below every value of the order, the key's own scale where the adapter names
 // one (scaleOf), found against the preset (tighter when found stands higher). A value that is null or absent, or in neither
 // the order nor the off values, or an adapter that gives no order, is unknown, and so is every options pair that is not
