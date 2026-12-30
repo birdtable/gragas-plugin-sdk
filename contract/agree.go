@@ -8,16 +8,16 @@ import (
 	"strings"
 )
 
-// Features is the features of the contract this SDK is written for, sorted. Contract 4 has thirteen:
+// Features is the features of the contract this SDK is written for, sorted. Contract 4 has fourteen:
 // built-results, the prints of the plan in a compare request (results, built_results), cache-vars, a grant's cache_vars in the manifest, compare-unseen, the files a comparison
 // could not see whole (compare.response, unseen), entry-except, an entry's exceptions for some files (wire.schema.json,
-// entries.response, except), files-read, the fixtures a run read (findings.response, read), off-entries, a build
+// entries.response, except), files-read, the fixtures a run read (findings.response, read), members-add, the manifest's members_add, off-entries, a build
 // entry switched off (preset_entry, off), pair-trees, the manifest's pair_trees, read-names, a read step that asks
 // for names (read, names), refusal-list, every refusal of a build in one error (error, refusals), tool-baseline,
 // the manifest's baseline, waive-rule, a waive comment that names the tool's rule (waive, name_separator), judges,
 // the manifest's wiring.judges, and quoted-glob, a glob in double quotes in a run line or a baseline command.
 func Features() []string {
-	return []string{"built-results", "cache-vars", "compare-unseen", "entry-except", "files-read", "judges", "off-entries", "pair-trees", "quoted-glob", "read-names", "refusal-list", "tool-baseline", "waive-rule"}
+	return []string{"built-results", "cache-vars", "compare-unseen", "entry-except", "files-read", "judges", "members-add", "off-entries", "pair-trees", "quoted-glob", "read-names", "refusal-list", "tool-baseline", "waive-rule"}
 }
 
 // Agree holds this SDK's contract number and features to what a gragas prints for
