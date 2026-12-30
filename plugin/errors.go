@@ -39,7 +39,7 @@ func msg(format string, args []any) string {
 	if len(args) > 0 {
 		s = fmt.Sprintf(format, args...)
 	}
-	return clip(s, 2048, "an error with no message")
+	return clip(marked(s), 2048, "an error with no message")
 }
 
 // clip is s cut to at most n bytes at a character boundary, or empty when s is empty.

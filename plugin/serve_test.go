@@ -838,3 +838,13 @@ func TestACutCountsTheMarksOfAPathAndAMessage(t *testing.T) {
 		}
 	}
 }
+
+// TestAServedBugsOwnMessageIsCutByTheBytesItIsSentAs: the bug serve writes itself quotes the plugin's message, and
+// is marked before it is cut. Risk: a bug over the engine's limit on the wire.
+func TestAServedBugsOwnMessageIsCutByTheBytesItIsSentAs(t *testing.T) {
+	t.Parallel()
+	_, _, e := call(t, errs{err: &wire.Error{Code: "no-such-code", Message: strings.Repeat("\xe9x", 2000)}}, req("build", bld("", ``)))
+	if e == nil || e.Code != wire.CodeBug || len(e.Message) > 2048 {
+		t.Fatalf("the error = %+v, want a bug of at most 2048 bytes", e)
+	}
+}

@@ -150,6 +150,12 @@ func (r *reader) optionsAtMeetsTheRest(m *ordered.Map, p model.Preset) {
 	}
 	steps := segments(p.Placement.OptionsAt)
 	before := steps[:slices.Index(steps, "{key}")]
+	for _, other := range []struct{ name, ptr string }{{"each", p.Placement.Each}, {"severity_table", p.Placement.SeverityTable}} {
+		// A step of digits before {key} is refused by optionsAtPlace already.
+		if !slices.ContainsFunc(before, isIndex) && listAndObject(before, segments(other.ptr)) {
+			r.refuse(m.KeyLine("options_at"), CheckShape, "preset.placement.options_at is %q, which writes as a list and as an object what placement.%s %q writes as the other, and one side would be lost", p.Placement.OptionsAt, other.name, other.ptr)
+		}
+	}
 	for _, l := range p.Lines {
 		if len(before) > 0 && before[0] == l.Key || len(before) == 0 {
 			r.refuse(m.KeyLine("options_at"), CheckShape, "preset.placement.options_at is %q, which is written over the fixed line %q, and one of the two would be lost", p.Placement.OptionsAt, l.Key)

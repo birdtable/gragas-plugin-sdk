@@ -74,3 +74,18 @@ func TestAnEntryWhoseKeyIsAFixedLinesIsNotWritten(t *testing.T) {
 		t.Errorf("the fixed line is gone:\n%s", text)
 	}
 }
+
+// TestAnOptionsAtThatMakesAValueAListAndAnObjectIsRefused: options_at writes each step before {key} as an object,
+// so a placement that writes one of them as a list is refused. Risk: one side is lost and both are reported as written.
+func TestAnOptionsAtThatMakesAValueAListAndAnObjectIsRefused(t *testing.T) {
+	t.Parallel()
+	const at = "    options_at: /a/b/{key}\n    key: /name\n"
+	for name, olds := range map[string][]string{
+		"beside each":  {"each: /rules\n    key: /name\n", "each: /a/0\n" + at},
+		"beside table": {"each: /rules\n    key: /name\n", "each: /rules\n" + at, "severity_table: /severity", "severity_table: /a/0"},
+	} {
+		if _, err := declarative.New(plainWith(t, olds...)); err == nil || !strings.Contains(err.Error(), "options_at") || !strings.Contains(err.Error(), "a list and as an object") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
