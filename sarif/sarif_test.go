@@ -58,6 +58,8 @@ func TestADefaultLevelIsWarningAndAResultWithNoRuleOrMessageIsNamed(t *testing.T
 	for name, c := range map[string]struct{ in, at string }{
 		"no rule id": {`{"version":"2.1.0","runs":[{"results":[{"message":{"text":"m"}}]}]}`, "/runs/0/results/0 has no rule id"},
 		"no message": {`{"version":"2.1.0","runs":[{"results":[{"ruleId":"a","message":{"text":"m"}},{"ruleId":"b"}]}]}`, "/runs/0/results/1 has no message"},
+		// cut to 512 bytes it could be read as another rule's finding
+		"a rule id past the limit": {`{"version":"2.1.0","runs":[{"results":[{"ruleId":"` + strings.Repeat("k", 513) + `","message":{"text":"m"}}]}]}`, "/runs/0/results/0 has a rule id over 512 bytes"},
 	} {
 		l, err := sarif.Parse([]byte(c.in))
 		if err != nil {
