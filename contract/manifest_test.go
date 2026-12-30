@@ -213,7 +213,7 @@ func TestAManifestMayNameWhereAPackageManagerPutsItsTool(t *testing.T) {
 	t.Parallel()
 	v := manifestValidator(t)
 	at := func(paths ...any) []byte {
-		return mutate(t, "eslint.json", func(m map[string]any) { m["installed_at"] = paths })
+		return mutate(t, "eslint.json", func(m map[string]any) { m["installed_at"] = append([]any{}, paths...) })
 	}
 	if faults, err := v.Check(at(".venv/lib/python3.13/site-packages/tool-{version}.dist-info", "node_modules/.pnpm/eslint@{version}/node_modules/eslint")); err != nil || len(faults) != 0 {
 		t.Errorf("installed_at is refused: %v %v", faults, err)
