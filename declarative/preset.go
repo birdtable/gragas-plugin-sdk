@@ -51,6 +51,7 @@ func (r *reader) preset(m *ordered.Map) model.Preset {
 	if pl := r.sub(p, where, "placement", true); pl != nil {
 		out.Placement = r.placement(pl)
 		r.optionsAtMeetsTheRest(pl, out)
+		r.placementMeetsTheRest(pl, out)
 		r.documentsMeetTheRest(p, out)
 	}
 	if st := r.sub(p, where, "settings", false); st != nil {
@@ -157,6 +158,29 @@ func (r *reader) optionsAtMeetsTheRest(m *ordered.Map, p model.Preset) {
 	if table := p.Placement.SeverityTable; table != "" {
 		if ts := segments(table); hasPrefix(ts, before) || hasPrefix(before, ts) {
 			r.refuse(m.KeyLine("options_at"), CheckShape, "preset.placement.options_at is %q, which is written where severity_table %q is, and one of the two would be lost", p.Placement.OptionsAt, table)
+		}
+	}
+}
+
+// placementMeetsTheRest refuses a placement that is written over what the preset already holds: a severity table at or
+// above each, or over a fixed line, and an each that runs through a fixed line. One side would be lost without a word.
+// A list may add to the items of a fixed line that is a list.
+func (r *reader) placementMeetsTheRest(m *ordered.Map, p model.Preset) {
+	pl := p.Placement
+	if pl.Shape != model.ShapeList && pl.Shape != model.ShapeObject {
+		return
+	}
+	each, table := segments(pl.Each), segments(pl.SeverityTable)
+	if pl.SeverityTable != "" && hasPrefix(each, table) {
+		r.refuse(m.KeyLine("severity_table"), CheckShape, "preset.placement.severity_table is %q, which is written over placement.each %q, and the entries would be lost", pl.SeverityTable, pl.Each)
+	}
+	for _, l := range p.Lines {
+		if len(table) > 0 && table[0] == l.Key {
+			r.refuse(m.KeyLine("severity_table"), CheckShape, "preset.placement.severity_table is %q, which is written over the fixed line %q, and one of the two would be lost", pl.SeverityTable, l.Key)
+		}
+		adds := pl.Shape == model.ShapeList && len(each) == 1 && l.Items != nil
+		if len(each) > 0 && each[0] == l.Key && !adds || len(each) == 0 && pl.Shape == model.ShapeList {
+			r.refuse(m.KeyLine("each"), CheckShape, "preset.placement.each is %q, which is written over the fixed line %q, and one of the two would be lost", pl.Each, l.Key)
 		}
 	}
 }
