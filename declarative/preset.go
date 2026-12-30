@@ -171,8 +171,18 @@ func (r *reader) placementMeetsTheRest(m *ordered.Map, p model.Preset) {
 		return
 	}
 	each, table := segments(pl.Each), segments(pl.SeverityTable)
-	if pl.SeverityTable != "" && hasPrefix(each, table) {
-		r.refuse(m.KeyLine("severity_table"), CheckShape, "preset.placement.severity_table is %q, which is written over placement.each %q, and the entries would be lost", pl.SeverityTable, pl.Each)
+	if pl.SeverityTable != "" {
+		switch {
+		case hasPrefix(each, table) || pl.Shape == model.ShapeList && hasPrefix(table, each):
+			r.refuse(m.KeyLine("severity_table"), CheckShape, "preset.placement.severity_table is %q, which is written over placement.each %q, and the entries would be lost", pl.SeverityTable, pl.Each)
+		case isIndex(table[0]) && len(p.Lines) > 0:
+			r.refuse(m.KeyLine("severity_table"), CheckShape, "preset.placement.severity_table is %q, which starts with a step of digits, so the file would be a list and the fixed lines would be lost", pl.SeverityTable)
+		case listAndObject(each, table):
+			r.refuse(m.KeyLine("severity_table"), CheckShape, "preset.placement.severity_table is %q, which writes as a list and as an object what placement.each %q writes as the other, and one side would be lost", pl.SeverityTable, pl.Each)
+		}
+	}
+	if len(each) > 0 && isIndex(each[0]) && len(p.Lines) > 0 {
+		r.refuse(m.KeyLine("each"), CheckShape, "preset.placement.each is %q, which starts with a step of digits, so the file would be a list and the fixed lines would be lost", pl.Each)
 	}
 	for _, l := range p.Lines {
 		if len(table) > 0 && table[0] == l.Key {
@@ -183,6 +193,20 @@ func (r *reader) placementMeetsTheRest(m *ordered.Map, p model.Preset) {
 			r.refuse(m.KeyLine("each"), CheckShape, "preset.placement.each is %q, which is written over the fixed line %q, and one of the two would be lost", pl.Each, l.Key)
 		}
 	}
+}
+
+// listAndObject is whether put would write one value of the file as a list for one of each and table and as an
+// object for the other: where the two first part, or just below each, where the entries are members by name.
+func listAndObject(each, table []string) bool {
+	for i, step := range table {
+		if i == len(each) {
+			return isIndex(step)
+		}
+		if step != each[i] {
+			return isIndex(step) != isIndex(each[i])
+		}
+	}
+	return false
 }
 
 // hasPrefix is whether the steps of whole start with the steps of prefix.

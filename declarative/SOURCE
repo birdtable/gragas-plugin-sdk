@@ -7,19 +7,18 @@ e9878a58a as theirs (each with only the edits of the first item below), and the 
   internal/core/link/{link_test,override_test,read_test,read_guards_test,export_test,files_test}.go                  ->  ./
   internal/testdata/format-v3/adapter.{valid,invalid}.json (the adapter schema's examples, read by link_test.go)  ->  ./testdata/format-v3/
   internal/core/link/testdata/                                                                                      ->  ./testdata/
-  internal/model/{adapter,book,conflicts,entities,history,identity,observation,observed,result,rule,seam,standing,structure,validation,word}.go  ->  ./internal/model/
+  internal/model/{adapter,book,conflicts,entities,history,identity,observed,result,rule,seam,standing,structure,validation,word}.go  ->  ./internal/model/
   internal/ordered/*.go (8 files, no tests)                                                                         ->  ./internal/ordered/
   internal/canon/{decode,encode,errors,order,value}.go                                                              ->  ./internal/canon/
   internal/port/port.go: the interface Schema alone                                                                 ->  ./internal/port/port.go
 
-Copied at the first commit and NOT re-synced (kept as the first copy): observe.go and observe_test.go. At e9878a58a Observe takes a plugin's entries and imports gragas's
-model/plugin, which is the engine's side of the reading; the declarative plugin never calls Observe, and uses only its helpers (scaleOf, off, stable, valueRank, sign) and its
-tests. They go with gragas's own Observe when it leaves the adapter reader; until then they stay at 9ff44ec61.
+Taken out: observe.go, observe_test.go and internal/model/observation.go, since nothing calls Observe. A re-sync does not bring them back.
+values.go holds, unchanged, the five helpers of observe.go that the rest uses (scaleOf, off, stable, valueRank, sign) and the constants looser, same and tighter.
 
 The edits, all of them (each one is kept by a re-sync; a re-sync that loses one has lost it):
   1. every file: the import paths (github.com/birdtable/gragas/internal/X -> .../declarative/internal/X) and the package clause (link -> declarative; link_test -> declarative_test); in the tests,
      the qualifier link. -> declarative.
-  2. observe_test.go: the two paths by which it reads model/observation.go and the model files (../../model/ -> internal/model/).
+  2. Gone with observe_test.go (see above).
   3. link_test.go: the fake Schema world of gragas (porttest, a compiled adapter schema) is gone. helpers_test.go holds stubSchema, whose Check finds
      no problem, and schema(t), read(t, path) verbatim, and a TestMain that runs the tests as they are (gragas's configtest.Main isolated the
      environment of a program that reads files and runs tools). FuzzParseAdapter reads with stubSchema{}. examples is testdata/format-v3/.
@@ -29,7 +28,7 @@ The edits, all of them (each one is kept by a re-sync; a re-sync that loses one 
      markGenerated when it is not empty. About ten lines; gragas's own callers would pass "".
   6. read.go: the 32-bit vet is over every module, declarative included: `i < 1<<31` in number and `i >= 1<<31` in whole, which compared an int with a constant that
      a 32-bit int cannot hold, are `i <= math.MaxInt32` and `i > math.MaxInt32` (the same range on 64 bits; import "math" added).
-  7. observe_test.go: `rng(seed * 2654435761)` is `rng(uint64(seed) * 2654435761)` (the same seeds on 64 bits). read_32bit_test.go is new: the row of the edge of an int32.
+  7. read_32bit_test.go is new: the row of the edge of an int32.
   8. A re-sync by diff from gragas keeps each of these, or the unquoted off is refused again:
        internal/model/adapter.go: the constant ConfigYAML12 = "yaml-1.2", and ConfigFormats() lists it beside json and yaml.
        internal/ordered/yaml.go: the converter gains the field core12; convert's ScalarNode case returns resolve12(n.Value) for an untagged plain scalar when core12 is set (a quoted, literal, folded or "!"-tagged one goes on to scalar(n)).

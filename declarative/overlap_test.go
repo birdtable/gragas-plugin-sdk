@@ -38,11 +38,21 @@ func TestAPlacementThatWouldBeWrittenOverTheRestIsRefused(t *testing.T) {
 		"the table above each":        {[]string{"each: /rules\n    key", "each: /severity/rules\n    key"}, "over placement.each"},
 		"the table over a fixed line": {[]string{"severity_table: /severity", "severity_table: /version"}, `over the fixed line "version"`},
 		"each through a fixed line":   {[]string{"each: /rules\n    key", "each: /version\n    key"}, `over the fixed line "version"`},
+		"the table below a list":      {[]string{"severity_table: /severity", "severity_table: /rules/severity"}, "over placement.each"},
+		"a list of digits at the top": {[]string{"severity_table: /severity", "severity_table: /0"}, "a step of digits"},
+		"each of digits at the top":   {[]string{"each: /rules\n    key", "each: /0\n    key"}, "a step of digits"},
+		"a list where each has names": {[]string{"each: /rules\n    key", "each: /a/rules\n    key", "severity_table: /severity", "severity_table: /a/0"}, "a list and as an object"},
+		"names where each has a list": {[]string{"each: /rules\n    key", "each: /a/0\n    key", "severity_table: /severity", "severity_table: /a/severity"}, "a list and as an object"},
 	} {
 		_, err := declarative.New(plainWith(t, c.olds...))
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v, want %q", name, err, c.says)
 		}
+	}
+	const list = "shape: list\n    each: /rules\n    key: /name\n    severity_table: /severity\n"
+	below := plainWith(t, list, "shape: object\n    each: /rules\n    severity_table: /rules/0\n")
+	if _, err := declarative.New(below); err == nil || !strings.Contains(err.Error(), "a list and as an object") {
+		t.Errorf("digits below an object each: %v", err)
 	}
 }
 

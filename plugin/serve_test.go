@@ -814,3 +814,27 @@ func TestAFullListOfRefusalsKeepsItsCountLast(t *testing.T) {
 		t.Errorf("a list with nothing to cut = %+v, want the order it was given", e)
 	}
 }
+
+// TestACutCountsTheMarksOfAPathAndAMessage: a byte that is not UTF-8 is three once it is marked, so a listed path
+// and every message are marked before they are cut, and the first item stays the error's own. Risk: an item over
+// the engine's limit on the wire, which makes it refuse the whole answer.
+func TestACutCountsTheMarksOfAPathAndAMessage(t *testing.T) {
+	t.Parallel()
+	path, msg := "/a"+strings.Repeat("/bcdefghi", 112)+"/"+strings.Repeat("\xe9", 8), strings.Repeat("\xe9x", 1000)
+	for _, paths := range [][2]string{{path, "/b"}, {"/a", path}} {
+		listed := &wire.Error{Code: wire.CodeRefused, Path: paths[0], Message: msg, Refusals: &[]wire.Refusal{{Path: paths[0], Message: msg}, {Path: paths[1], Message: msg}}}
+		_, _, e := call(t, errs{err: listed}, req("build", bld("", ``)))
+		if e == nil || e.Code != wire.CodeRefused || e.Refusals == nil || len(*e.Refusals) != 2 {
+			t.Fatalf("the error = %+v, want refused with both", e)
+		}
+		got := *e.Refusals
+		if got[0].Path != e.Path || got[0].Message != e.Message {
+			t.Error("the first item is not the error's own path and message")
+		}
+		for i, r := range got {
+			if len(r.Path) > 1024 || len(r.Message) > 2048 {
+				t.Errorf("item %d: a path of %d bytes and a message of %d", i, len(r.Path), len(r.Message))
+			}
+		}
+	}
+}
