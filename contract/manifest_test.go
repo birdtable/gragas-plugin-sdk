@@ -229,3 +229,18 @@ func TestAManifestMayNameWhereAPackageManagerPutsItsTool(t *testing.T) {
 		wantRefused(t, v, at(path), "/installed_at/0")
 	}
 }
+
+// TestAPluginThatStartsNoProgramHoldsAnEmptyListOfGrants: a manifest that needs no-program holds programs as an
+// empty list, and no manifest may leave the key out. Which plugins may hold it empty is the opener's to say.
+func TestAPluginThatStartsNoProgramHoldsAnEmptyListOfGrants(t *testing.T) {
+	t.Parallel()
+	v := manifestValidator(t)
+	none := mutate(t, "eslint.json", func(m map[string]any) {
+		needs, _ := m["needs"].([]any)
+		m["needs"], m["programs"] = append(needs, "no-program"), []any{}
+	})
+	if faults := faultsOf(t, v, none); len(faults) != 0 {
+		t.Errorf("a manifest with no grant is refused: %v", faults)
+	}
+	wantRefused(t, v, mutate(t, "eslint.json", func(m map[string]any) { delete(m, "programs") }), "missing property 'programs'")
+}

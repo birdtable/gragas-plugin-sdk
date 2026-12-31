@@ -19,16 +19,6 @@ import (
 // wire's entries and findings. The reading is the moved code's (ReadEntries' typed form and ReadDiagnostics); what is
 // new is the step from the tool's words (its severity word, its value) to the engine's.
 
-// lastRun is the last result of a run in have, which the plan's last step of a run gave, and its index.
-func lastRun(have []wire.Result) (int, *wire.Result) {
-	for i := len(have) - 1; i >= 0; i-- {
-		if have[i].Kind == wire.KindRun {
-			return i, &have[i]
-		}
-	}
-	return -1, nil
-}
-
 // Entries reads the entries of the effective config the tool printed for the target, as the adapter's entry map says,
 // from the last run in have. Each is on unless its severity is one of the adapter's off words or its value one of
 // its off values (the key's own where the adapter names them); its severity is the engine's, through the adapter's
@@ -44,7 +34,7 @@ func (p *Plugin) Entries(req wire.EntriesRequest) (wire.EntriesResponse, error) 
 	if read.Files != nil {
 		return p.entriesFromFiles(read, req)
 	}
-	at, res := lastRun(req.Have)
+	at, res := plugin.LastRun(req.Have)
 	if res == nil {
 		// The plan had no steps (no config in the project): nothing was printed, and nothing is entered.
 		return wire.EntriesResponse{Entries: []wire.Entry{}}, nil
@@ -141,7 +131,7 @@ func exitOf(r *wire.Result) string {
 // not of the adapter's form or its file was never written: the reason holds the first line of stderr, else of stdout.
 // Paths are cut of the scratch folder, and a finding's severity is the engine's through the adapter's levels.
 func (p *Plugin) Findings(req wire.FindingsRequest) (wire.FindingsResponse, error) {
-	at, res := lastRun(req.Have)
+	at, res := plugin.LastRun(req.Have)
 	if res == nil {
 		return wire.FindingsResponse{}, plugin.Unreadablef("/have", "no run of the tool is in have")
 	}

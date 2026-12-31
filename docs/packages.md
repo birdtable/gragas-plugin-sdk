@@ -12,7 +12,7 @@ a mark missing) as a `bug` that says where.
 
 | Package | Holds |
 |---|---|
-| `plugin` | `Serve`, `ServeIO`, the interface `Plugin`, `Unsupported`, and the errors `Unsupportedf`, `Unreadablef`, `Refusedf`, `Bugf`, and `RefuseUnsafePath` and `RefuseUnsafePaths`, which refuse a config path that would land outside the scratch folder |
+| `plugin` | `Serve`, `ServeIO`, the interface `Plugin`, `Unsupported`, and the errors `Unsupportedf`, `Unreadablef`, `Refusedf`, `Bugf`, and `RefuseUnsafePath` and `RefuseUnsafePaths`, which refuse a config path that would land outside the scratch folder; and `LastRun` and `Given`, the last result of a run in `have` and whether a value is something |
 | `declarative` | the declarative adapter's reader and writer, the tool version range (`ParseRange`, `InRange`), and `Guard`, which answers unsupported for a tool version outside a plugin's range in each of the operations that name a tool version |
 | `declarative/harness` | `ReadHarness`, which reads the manifest of an agent harness's plugin, and `Harness`, `FilePattern` and `Hook`, what it holds |
 | `wire` | the types of the wire schema |

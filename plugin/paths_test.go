@@ -24,6 +24,8 @@ func TestRefuseUnsafePathsRefusesEachKind(t *testing.T) {
 		"dot segment":     "./a.json",
 		"dot-dot segment": "a/../../b.json",
 		"dot-dot alone":   "..",
+		"not UTF-8":       "a\xff.json",
+		"dot alone":       ".",
 	} {
 		err := plugin.RefuseUnsafePaths([]wire.Config{{Path: "ok.json"}, {Path: p}})
 		want := fmt.Sprintf("the config path %q is not a plain relative path inside the project", p)

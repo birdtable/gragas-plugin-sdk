@@ -45,7 +45,7 @@ func stable(v any) string {
 	case float64:
 		// A whole binary64 inside int64's range is that whole number, so 2
 		// and 2.0 are one value, and a whole number is compared exactly,
-		// never through binary64 (Fable's remark 6 on 41bd64e9).
+		// never through binary64.
 		if x >= -(1<<63) && x < 1<<63 && x == float64(int64(x)) {
 			return strconv.FormatInt(int64(x), 10)
 		}

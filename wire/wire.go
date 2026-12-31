@@ -356,6 +356,9 @@ type PlanResponse struct {
 type EntriesRequest struct {
 	Gathered
 	Target Target `json:"target"`
+	// Placed is the files gragas placed for the tool, each written as a config's path is. Only to a plugin whose
+	// manifest needs the feature placed-held.
+	Placed []string `json:"placed,omitempty"`
 }
 
 // Entry is one rule of the tool as the project has it. Off is On false.
@@ -371,8 +374,8 @@ type Entry struct {
 }
 
 // Except is where an entry is set otherwise for some files: its files by Files or by Outside, one of the two,
-// and On. A Partial one, which the engine does not judge, says At, the setting's place. Only to an engine with
-// the feature entry-except.
+// and On. A Partial one, which the engine does not judge, says At, the setting's place, and may leave out Files,
+// Outside and On. Only to an engine with the feature entry-except.
 type Except struct {
 	Files    []string `json:"files,omitempty"`
 	Outside  []string `json:"outside,omitempty"`
@@ -386,7 +389,10 @@ type Except struct {
 
 // EntriesResponse is the entries, sorted by key, each key once.
 type EntriesResponse struct {
-	Entries []Entry `json:"entries"`
+	// Held is the paths of the request's Placed that the project's own export holds, as read in this call, each as it
+	// was sent. Nil leaves it out, which every answer to a request with no Placed does; empty says none is held.
+	Held    []string `json:"held,omitzero"`
+	Entries []Entry  `json:"entries"`
 }
 
 // FindingsRequest asks for the findings of a run over fixtures.
@@ -442,11 +448,23 @@ type PresetEntry struct {
 	Severity Severity `json:"severity,omitempty"`
 	// Off is the entry switched off: it has no severity. The engine sends it only to a plugin whose manifest
 	// needs the feature off-entries.
-	Off     bool     `json:"off,omitempty"`
-	Value   Value    `json:"value,omitempty"`
-	Options Value    `json:"options,omitempty"`
+	Off     bool  `json:"off,omitempty"`
+	Value   Value `json:"value,omitempty"`
+	Options Value `json:"options,omitempty"`
+	// Checker is where the code of the entry's rules is, of a rule no package of the tool's holds. The engine sends
+	// it only to a plugin whose manifest needs the feature entry-checker.
+	Checker *Checker `json:"checker,omitempty"`
 	Trial   bool     `json:"trial"`
 	Rules   []string `json:"rules"`
+}
+
+// Checker names a folder of checker code in a package installed in the project. It names no file: what a plugin
+// loads there is the plugin's to say.
+type Checker struct {
+	// Package is the package's name under node_modules.
+	Package string `json:"package"`
+	// Folder is the checker's folder in the package, "/" between steps.
+	Folder string `json:"folder"`
 }
 
 // Request is the envelope of a call: the contract number, the features the engine has, the operation and its

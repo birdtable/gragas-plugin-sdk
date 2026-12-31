@@ -7,10 +7,11 @@ import (
 	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -155,26 +156,69 @@ func checkPackages(packages []wire.BuildPackage, body json.RawMessage) *wire.Err
 				e.Path = in + "/target"
 				return e
 			}
+			if e := checkChecker(entry, en.Checker, in+"/checker"); e != nil {
+				return e
+			}
 		}
 	}
 	return nil
 }
 
-// pathFault is why path is not a path of an answer, "" when it is: of the schema's length, from a folder and never above it.
+// The caps of a checker's two members, in bytes, and the folder packages are installed in.
+const (
+	maxPackageName   = 214
+	maxCheckerFolder = 1024
+	installed        = "node_modules"
+)
+
+// The forms of a checker's two members. A plugin writes them into an import, which is read as a URL, so none of
+// %, ?, #, \ or : may pass. The package's name is the one the engine takes of a release.
+var (
+	packageForm = regexp.MustCompile(`^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$`)
+	folderForm  = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
+)
+
+// checkChecker holds the checker of an entry, as sent and as read, to its two members and their forms, so that an
+// import made of them names a folder inside that package.
+func checkChecker(entry json.RawMessage, c *wire.Checker, at string) *wire.Error {
+	var sent map[string]json.RawMessage
+	if err := json.Unmarshal(entry, &sent); err != nil {
+		return bug(at, "the entry does not read: %v", err)
+	}
+	if raw, ok := sent["checker"]; ok {
+		var members map[string]json.RawMessage
+		_ = json.Unmarshal(raw, &members) // what is no object has no members
+		if members["package"] == nil || members["folder"] == nil || len(members) != 2 {
+			return bug(at, "a checker is an object of package and folder, and nothing else")
+		}
+	}
+	if c == nil {
+		return nil
+	}
+	if len(c.Package) > maxPackageName || !packageForm.MatchString(c.Package) ||
+		slices.Contains(strings.Split(strings.TrimPrefix(c.Package, "@"), "/"), installed) {
+		return bug(at+"/package", "a checker's package is the name of one package, of at most %d bytes", maxPackageName)
+	}
+	steps := strings.Split(c.Folder, "/")
+	if len(c.Folder) > maxCheckerFolder || !folderForm.MatchString(c.Folder) || slices.ContainsFunc(steps, func(step string) bool {
+		return step == "." || step == ".." || strings.EqualFold(step, installed)
+	}) {
+		return bug(at+"/folder", "a checker's folder is a path inside its package, of at most %d bytes, with no step . or .. or %s", maxCheckerFolder, installed)
+	}
+	return nil
+}
+
+// pathFault is why path is not a path of an answer, "" when it is: of the schema's length, and each step a name by
+// confine.Portable of go-files, the rule the engine's decoder holds it to. No step is empty, . or .., so a path is
+// from a folder and never above it.
 func pathFault(path string) string {
-	switch {
-	case path == "" || len(path) > maxPath:
+	if path == "" || len(path) > maxPath {
 		return "a path is 1 to 4096 bytes"
-	case strings.HasPrefix(path, "/"):
-		return "a path is not absolute"
-	case slices.Contains(strings.Split(path, "/"), ".."):
-		return "a path holds no .."
-	case strings.Contains(path, `\`) || strings.ContainsFunc(path, unicode.IsControl):
-		return "a path holds no backslash and no control character"
-	case slices.ContainsFunc(strings.Split(path, "/"), func(step string) bool { return step == "" || step == "." }):
-		return "a path holds no empty step and no ."
-	case len(path) > 1 && path[1] == ':' && (path[0]|0x20) >= 'a' && (path[0]|0x20) <= 'z':
-		return "a path starts with no drive letter"
+	}
+	for step := range strings.SplitSeq(path, "/") {
+		if _, err := confine.Portable(step); err != nil {
+			return fmt.Sprintf("not a path the engine takes: %v", err)
+		}
 	}
 	return ""
 }

@@ -138,9 +138,21 @@ func valueFault(v wire.Value) string {
 }
 
 // finishEntries sorts the entries by key as UTF-8 bytes, each key once, and checks what the schema requires.
-func finishEntries(_ *wire.EntriesRequest, r *wire.EntriesResponse) *wire.Error {
+func finishEntries(q *wire.EntriesRequest, r *wire.EntriesResponse) *wire.Error {
 	if r.Entries == nil {
 		r.Entries = []wire.Entry{}
+	}
+	if r.Held != nil && q.Placed == nil {
+		return bug("/held", "held answers placed, and the request holds no placed")
+	}
+	for i, h := range r.Held {
+		at := fmt.Sprintf("/held/%d", i)
+		if !slices.Contains(q.Placed, h) {
+			return bug(at, "held names only paths of placed, each as it was sent, and %q is none", h)
+		}
+		if slices.Contains(r.Held[:i], h) {
+			return bug(at, "the path %q is held twice", h)
+		}
 	}
 	for i, e := range r.Entries {
 		at := fmt.Sprintf("/entries/%d", i)
