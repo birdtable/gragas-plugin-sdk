@@ -73,8 +73,10 @@ func generateSettings(out *Generated, ad model.Adapter, cs []candidate, text []b
 		case c.b.Severity != "" && c.b.Severity != model.SeverityError:
 			c.noteOn(out, "the severity", fmt.Sprintf("%s: the level %s is not written: the list of linters has no place for it", where, c.b.Severity))
 		}
-		if !slices.Contains(byKey[c.b.Key], string(c.rule)) {
-			byKey[c.b.Key] = append(byKey[c.b.Key], string(c.rule))
+		for _, r := range append([]model.RuleID{c.rule}, c.also...) {
+			if !slices.Contains(byKey[c.b.Key], string(r)) {
+				byKey[c.b.Key] = append(byKey[c.b.Key], string(r))
+			}
 		}
 		out.Shipped = append(out.Shipped, Shipped{Rule: c.rule, Binding: c.b, File: ad.Preset.Path})
 	}
