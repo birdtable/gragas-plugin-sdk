@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/portable"
 	"github.com/birdtable/gragas-plugin-sdk/wire"
 )
 
@@ -209,14 +209,14 @@ func checkChecker(entry json.RawMessage, c *wire.Checker, at string) *wire.Error
 }
 
 // pathFault is why path is not a path of an answer, "" when it is: of the schema's length, and each step a name by
-// confine.Portable of go-files, the rule the engine's decoder holds it to. No step is empty, . or .., so a path is
+// portable.Name of go-files, the rule the engine's decoder holds it to. No step is empty, . or .., so a path is
 // from a folder and never above it.
 func pathFault(path string) string {
 	if path == "" || len(path) > maxPath {
 		return "a path is 1 to 4096 bytes"
 	}
 	for step := range strings.SplitSeq(path, "/") {
-		if _, err := confine.Portable(step); err != nil {
+		if _, err := portable.Name(step); err != nil {
 			return fmt.Sprintf("not a path the engine takes: %v", err)
 		}
 	}

@@ -27,8 +27,8 @@ jobs:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     uses: birdtable/ci/.github/workflows/go-lib.yml@main
     with:
-      # The leak member's plants. tools.lock puts the task runner on PATH for it.
-      extra-checks: '[{"task": "leak-plants", "timeout": 10, "paths": ["**"]}]'
+      # The leak member's plants, and the build of a plugin for wasip1. tools.lock puts the task runner on PATH for them.
+      extra-checks: '[{"task": "leak-plants", "timeout": 10, "paths": ["**"]}, {"task": "wasip1", "timeout": 10, "paths": ["**"]}]'
       os-pr: ${{ github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]' }}
       macos: ${{ github.event_name == 'pull_request' && 'label' || 'always' }}
       # Tests that compare the tree with its last tag refuse a shallow clone.
@@ -42,6 +42,7 @@ jobs:
       no-test-packages: >-
         ["github.com/birdtable/gragas-plugin-sdk/contract/cmd/agree",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon",
+        "github.com/birdtable/gragas-plugin-sdk/gate/wasip1",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/model",
         "github.com/birdtable/gragas-plugin-sdk/declarative/internal/port",
         "github.com/birdtable/gragas-plugin-sdk/sample",

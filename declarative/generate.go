@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/portable"
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon"
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/model"
 	"github.com/birdtable/gragas-plugin-sdk/declarative/internal/ordered"
@@ -315,7 +315,7 @@ func (d *toolDoc) add(c candidate) {
 	}
 	// A key that would be a file Windows cannot hold is left out here, before the severity table takes it.
 	if pl.Shape == model.ShapeFiles && safeFile.MatchString(c.b.Key) {
-		if _, err := confine.Portable(c.b.Key + extension(d.ad.Preset.Path)); err != nil {
+		if _, err := portable.Name(c.b.Key + extension(d.ad.Preset.Path)); err != nil {
 			c.note(d.out, fmt.Sprintf("%s is not written: %v", where, err))
 			return
 		}
