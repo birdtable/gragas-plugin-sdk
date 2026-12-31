@@ -46,7 +46,7 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, no-replace, go-vet, secrets, secrets-staged, secrets-plants, leak, contract, contract-plants, go-env, env-plants, hooks-plants, workflows, gitleaks-pair, gitleaks-pair-plants]
+    deps: [pins, no-python, no-replace, go-vet, wasip1, secrets, secrets-staged, secrets-plants, leak, contract, contract-plants, go-env, env-plants, hooks-plants, workflows, gitleaks-pair, gitleaks-pair-plants]
 
   landing:
     desc: "The lander's check on the merged tree (the push tier, run in an allowlisted environment). It runs no test: a landing also waits for the job `verdict` of .github/workflows/test.yml, green at the exact head, from a run in which the job `ci` ran"
@@ -147,6 +147,13 @@ tasks:
         silent: true
 
   # In no tier: CI runs the tests (.github/workflows/test.yml), and this is for a person who wants them here.
+  # A test run and a vet build for the host, so neither sees a package that has no wasip1 build. -o throws the
+  # module away, by the name the host's go knows for that.
+  wasip1:
+    desc: "A plugin that takes in plugin, declarative, wire and scratch builds and links for wasip1 (gate/wasip1); a dependency with no wasip1 build is red"
+    cmds:
+      - cmd: env -u GOFLAGS GOWORK=off GOOS=wasip1 GOARCH=wasm {{.GO}} build -o {{if eq OS "windows"}}NUL{{else}}/dev/null{{end}} ./gate/wasip1
+
   go-tests:
     desc: The module's tests
     cmds:
