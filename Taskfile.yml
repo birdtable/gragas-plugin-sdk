@@ -146,7 +146,6 @@ tasks:
           done
         silent: true
 
-  # In no tier: CI runs the tests (.github/workflows/test.yml), and this is for a person who wants them here.
   # A test run and a vet build for the host, so neither sees a package that has no wasip1 build. -o throws the
   # module away, by the name the host's go knows for that.
   wasip1:
@@ -154,6 +153,7 @@ tasks:
     cmds:
       - cmd: env -u GOFLAGS GOWORK=off GOOS=wasip1 GOARCH=wasm {{.GO}} build -o {{if eq OS "windows"}}NUL{{else}}/dev/null{{end}} ./gate/wasip1
 
+  # In no tier: CI runs the tests (.github/workflows/test.yml), and this is for a person who wants them here.
   go-tests:
     desc: The module's tests
     cmds:
