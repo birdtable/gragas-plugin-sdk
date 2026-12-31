@@ -1,5 +1,5 @@
-github.com/birdtable/go-files v0.29.0 h1:Pt7ZMkqAMXZ5L+NtP236ewv4ls8WlkX8Ocq6I0r9Ze0=
-github.com/birdtable/go-files v0.29.0/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
+github.com/birdtable/go-files v0.44.0 h1:zsQwRxxMyhI5TthzkoiA/QnRaKrS6XS56m4z+wtiIJA=
+github.com/birdtable/go-files v0.44.0/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
 github.com/birdtable/go-testkit v0.3.1 h1:ochpuiBPj29SIwpVeYqNWOfkxef0nlWREzKcgM3N6DU=
 github.com/birdtable/go-testkit v0.3.1/go.mod h1:4NZgsg8gJU/2MwyYv8MyJO9sh2j+rjGyPmcYfVS0Lz8=
 github.com/dlclark/regexp2 v1.11.0 h1:G/nrcoOa7ZXlpoa/91N3X7mM3r8eIlMBBJZvsz/mxKI=
