@@ -39,7 +39,7 @@ GOOS=wasip1 GOARCH=wasm go build -o plugin.wasm ./sample/cmd/tidy
 
 ## Develop
 
-`task pre-push` runs the checks (vet, vet as `linux/386`, a plugin's build for wasip1, `hatch oscode` for code that knows one operating system, the secret scan, `hatch leak`, the contract check). The tests are not among them: GitHub runs them on the pull request, and `task go-tests` runs them here. `hatch leak` needs `GRAGAS_NAMES_FILE`, the absolute path of a names list, and is red without it. Every tool the checks use is pinned in `gate/pins.conf` and runs with `go run`, so nothing is installed. `task hooks` runs them on commit and push, from a copy of `origin/main`'s hooks in the clone's git folder; run it again when `main` changes a hook. A push of a commit whose `hooks/` or hatch pin differ from `origin/main`'s is refused.
+`task pre-push` runs the checks (vet, vet as `linux/386`, a plugin's build for wasip1, `hatch oscode` for code that knows one operating system, the secret scan, `hatch leak`, the contract check). The tests are not among them: GitHub runs them on the pull request, and `task go-tests` runs them here. `hatch leak` needs `GRAGAS_NAMES_FILE`, the absolute path of a names list, and is red without it. Every tool the checks use is pinned, in `gate/pins.conf`, `tools/*.mod` or `tools.yaml`, so nothing is installed on the machine. `task hooks` runs them on commit and push, from a copy of `origin/main`'s hooks in the clone's git folder; run it again when `main` changes a hook. A push of a commit whose `hooks/` or hatch pin differ from `origin/main`'s is refused.
 
 ## Contributing and security
 
