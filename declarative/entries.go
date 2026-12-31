@@ -148,13 +148,16 @@ func noted(note string, cs []candidate) wire.NotDone {
 }
 
 // candidates are the entries as the candidates the moved writer takes, one for each, and what is not done of those
-// not shipped: an entry of a target the tool does not cover, as in gragas's collect, and one held to some files. A
-// value that is not JSON and options that are not an object are refused at their pointer.
+// not shipped: an entry of a target the tool does not cover, as in gragas's collect, and one held to some files. An
+// entry that names no rule, a value that is not JSON and options that are not an object are refused at their pointer.
 func (p *Plugin) candidates(entries []wire.BuildEntry) ([]candidate, []wire.NotDone, error) {
 	var cs []candidate
 	var notDone []wire.NotDone
 	for i, e := range entries {
 		at := fmt.Sprintf("/packages/0/entries/%d", i)
+		if len(e.Rules) == 0 {
+			return nil, nil, plugin.Refusedf(at+"/rules", "the entry %s names no rule", e.Key)
+		}
 		rule := model.RuleID(e.Rules[0])
 		var also []model.RuleID
 		for _, r := range e.Rules[1:] {
