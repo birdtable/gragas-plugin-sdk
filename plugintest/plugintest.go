@@ -7,6 +7,8 @@
 // repository that holds the files checks them out with \n on every system, as `* text=auto eol=lf` in its
 // .gitattributes does.
 //
+// Reads holds the read steps of a plan to the manifest's config.project.
+//
 // What gragas's plugin test checks of a built bundle is not here: the digest, a second run and an unknown field.
 //
 // It imports testing, so only a test imports it: no package that a plugin's main links may.

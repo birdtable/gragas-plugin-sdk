@@ -1,0 +1,69 @@
+# .github/workflows/nightly.yml: the go-nightly preset.
+# What each job does and every setting: birdtable/ci docs/go-nightly.md
+name: nightly
+on:
+  schedule:
+    - cron: '53 3 * * *'
+  workflow_dispatch:
+# birdtable/ci's standard concurrency block: a newer run of a drain's ready pull request, or of
+# a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
+# group starts with this file's name. What it reads: birdtable/ci docs/own-ci.md
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('nightly-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('nightly-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('nightly-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('nightly-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('nightly-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('nightly-ci-full-{0}', github.ref)
+    || format('nightly-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  nightly:
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@main
+    with:
+      # Named here, so that the night's Windows test legs hang on no default of go-nightly.
+      os-pr: '["ubuntu-latest", "windows-latest"]'
+      # macOS is the night's added system.
+      os-extra: '["macos-latest"]'
+      # Tests that compare the tree with its last tag refuse a shallow clone.
+      fetch-depth: 0
+      # The same list as test.yml's.
+      no-test-packages: >-
+        ["github.com/birdtable/gragas-plugin-sdk/contract/cmd/agree",
+        "github.com/birdtable/gragas-plugin-sdk/declarative/internal/canon",
+        "github.com/birdtable/gragas-plugin-sdk/declarative/internal/model",
+        "github.com/birdtable/gragas-plugin-sdk/declarative/internal/port",
+        "github.com/birdtable/gragas-plugin-sdk/sample",
+        "github.com/birdtable/gragas-plugin-sdk/sample/cmd/tidy"]
+  nightly-verdict:
+    if: always()
+    needs: nightly
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # An action is named by a full commit, here one of birdtable/ci's main. Only a called workflow is at main itself.
+      - uses: birdtable/ci/actions/verdict@3703295b8b02ad0f77f98cc92bfb0b88e7d1aa39 # main, 2026-12-30
+        with:
+          needs: ${{ toJSON(needs) }}
+          proof: true
+  report:
+    if: always()
+    needs: nightly
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      actions: write
+    steps:
+      - uses: birdtable/ci/actions/nightly-report@3703295b8b02ad0f77f98cc92bfb0b88e7d1aa39 # main, 2026-12-30
+        with:
+          # A dispatch on a branch reports in its own summary: the standing issue is main's night alone.
+          mode: ${{ github.ref == 'refs/heads/main' && 'issue' || 'summary' }}
+          result: ${{ needs.nightly.result }}
+          moved: ${{ needs.nightly.outputs.moved }}
+          unused-skips: ${{ needs.nightly.outputs.unused-skips }}
+          vuln: ${{ needs.nightly.outputs.vuln }}

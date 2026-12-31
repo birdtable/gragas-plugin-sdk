@@ -6,5 +6,6 @@ rules:
     config:
       policies:
         birdtable/ci/.github/workflows/go-lib.yml: ref-pin
+        birdtable/ci/.github/workflows/go-nightly.yml: ref-pin
         birdtable/ci/.github/workflows/public-text.yml: ref-pin
         "*": hash-pin
