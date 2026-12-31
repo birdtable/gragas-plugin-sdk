@@ -27,8 +27,8 @@ jobs:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     uses: birdtable/ci/.github/workflows/go-lib.yml@main
     with:
-      # The leak member's plants, and the build of a plugin for wasip1. tools.lock puts the task runner on PATH for them.
-      extra-checks: '[{"task": "leak-plants", "timeout": 10, "paths": ["**"]}, {"task": "wasip1", "timeout": 10, "paths": ["**"]}]'
+      # The leak member's plants, the build of a plugin for wasip1, and hatch oscode (words, calls, their plants). tools.lock puts the task runner on PATH for them.
+      extra-checks: '[{"task": "leak-plants", "timeout": 10, "paths": ["**"]}, {"task": "wasip1", "timeout": 10, "paths": ["**"]}, {"task": "os-words", "timeout": 10, "paths": ["**"]}, {"task": "os-calls", "timeout": 10, "paths": ["**"]}, {"task": "os-plants", "timeout": 20, "paths": ["**"]}]'
       os-pr: ${{ github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]' }}
       macos: ${{ github.event_name == 'pull_request' && 'label' || 'always' }}
       # Tests that compare the tree with its last tag refuse a shallow clone.

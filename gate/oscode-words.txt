@@ -1,0 +1,17 @@
+contract/manifest_test.go	env-HOME	1	found when hatch oscode was first run
+declarative/empty_run_test.go	path-tmp	2	found when hatch oscode was first run
+declarative/entries_test.go	path-tmp	7	found when hatch oscode was first run
+declarative/harness/harness_test.go	env-HOME	1	found when hatch oscode was first run
+declarative/harness/harness_test.go	path-etc	1	found when hatch oscode was first run
+declarative/read_32bit_test.go	path-c	1	found when hatch oscode was first run
+declarative/stderr_test.go	path-tmp	3	found when hatch oscode was first run
+gate/hooks-plants.sh	tmpdir-alone	1	found when hatch oscode was first run
+plugin/path_internal_test.go	code-drive	1	found when hatch oscode was first run
+plugin/paths_test.go	code-backslashes	1	found when hatch oscode was first run
+plugin/paths_test.go	path-etc	1	found when hatch oscode was first run
+plugin/serve_test.go	path-c	2	found when hatch oscode was first run
+sarif/sarif_test.go	code-drive	2	found when hatch oscode was first run
+sarif/sarif_test.go	path-tmp	6	found when hatch oscode was first run
+scratch/scratch_test.go	code-backslashes	1	found when hatch oscode was first run
+scratch/scratch_test.go	code-drive	6	found when hatch oscode was first run
+scratch/scratch_test.go	path-tmp	32	found when hatch oscode was first run

@@ -32,6 +32,9 @@ vars:
   # leaves one already in .tools/bin at its sum.
   HATCH: '{{.GO_RUN}} github.com/birdtable/hatch/cmd/hatch@{{.HATCH_PIN}}'
   TOOLS_FETCH: '{{.HATCH}} tools fetch -C . --pins tools.yaml --bin .tools/bin --platform {{OS}}/{{ARCH}}'
+  # hatch oscode, from its own tools module (tools/hatch.mod, tools/hatch.sum), so it moves apart from HATCH_PIN.
+  # GOFLAGS=-mod=readonly over the hooks' -mod=mod holds that sum and the go.mod of the module calls loads.
+  OSCODE: env GOTOOLCHAIN={{.GO_PIN}} GOWORK=off GOFLAGS=-mod=readonly GOPRIVATE=github.com/birdtable go tool -modfile=tools/hatch.mod hatch oscode
   # The folder the secret members read; secrets-plants gives its own.
   SECRETS_DIR: "."
 
@@ -46,7 +49,7 @@ tasks:
 
   pre-push:
     desc: What a push must pass
-    deps: [pins, no-python, no-replace, go-vet, wasip1, secrets, secrets-staged, secrets-plants, leak, contract, contract-plants, go-env, env-plants, hooks-plants, workflows, gitleaks-pair, gitleaks-pair-plants]
+    deps: [pins, no-python, no-replace, go-vet, wasip1, os-words, os-calls, os-plants, secrets, secrets-staged, secrets-plants, leak, contract, contract-plants, go-env, env-plants, hooks-plants, workflows, gitleaks-pair, gitleaks-pair-plants]
 
   landing:
     desc: "The lander's check on the merged tree (the push tier, run in an allowlisted environment). It runs no test: a landing also waits for the job `verdict` of .github/workflows/test.yml, green at the exact head, from a run in which the job `ci` ran"
@@ -152,6 +155,27 @@ tasks:
     desc: "A plugin that takes in plugin, declarative, wire and scratch builds and links for wasip1 (gate/wasip1); a dependency with no wasip1 build is red"
     cmds:
       - cmd: env -u GOFLAGS GOWORK=off GOOS=wasip1 GOARCH=wasm {{.GO}} build -o {{if eq OS "windows"}}NUL{{else}}/dev/null{{end}} ./gate/wasip1
+
+  # Code that knows one operating system. Each half has a list of what was there when it was first run, which
+  # is exact and held to the merge base with origin/main, so it only falls. Test files are read too.
+  os-words:
+    desc: "No file says it knows one operating system (a path, a mode, a separator, a program name and the like) beyond what gate/oscode-words.txt lists"
+    cmds:
+      - cmd: '{{.OSCODE}} words --list gate/oscode-words.txt'
+        timeout: 10m
+
+  os-calls:
+    desc: "No standard-library use that differs by system beyond what gate/oscode-calls.txt lists, the module loaded once for each system, its tests included"
+    cmds:
+      - cmd: '{{.OSCODE}} calls -list gate/oscode-calls.txt'
+        timeout: 10m
+
+  os-plants:
+    desc: A copy of the tree is green in os-words and os-calls; a planted word is red in os-words and a planted call in os-calls, each naming its file (gate/oscode-plants.sh)
+    cmds:
+      - cmd: env TASK_CMD='{{.GO_RUN}} github.com/go-task/task/v3/cmd/task@{{.TASK_PIN}}' sh gate/oscode-plants.sh
+        silent: true
+        timeout: 20m
 
   # In no tier: CI runs the tests (.github/workflows/test.yml), and this is for a person who wants them here.
   go-tests:
